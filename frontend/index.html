@@ -1699,6 +1699,47 @@ html,body{background:#f4f7f2;color:#1b3d31}
     </div>
   </div>
 </div>
+<div class="modal-overlay" id="adminModal">
+  <div class="modal">
+    <div class="modal-logo" style="justify-content:center">&#128202; Admin - Metrik Ozeti</div>
+    <div style="display:flex;align-items:center;gap:8px;justify-content:center;margin:10px 0">
+      <label style="font-size:13px;color:var(--muted)">Donem:</label>
+      <select id="admin-days" class="form-input" style="width:auto;padding:6px 10px" onchange="loadAdminMetrics()">
+        <option value="7">Son 7 gun</option>
+        <option value="14">Son 14 gun</option>
+        <option value="30">Son 30 gun</option>
+      </select>
+    </div>
+    <div class="modal-sub" id="admin-loading" style="text-align:center">Yukleniyor...</div>
+    <div id="admin-content" style="display:none">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0">
+        <div style="background:var(--card);border-radius:8px;padding:14px;text-align:center">
+          <div style="font-size:24px;font-weight:700" id="stat-total">-</div>
+          <div style="font-size:12px;color:var(--muted)">Toplam istek</div>
+        </div>
+        <div style="background:var(--card);border-radius:8px;padding:14px;text-align:center">
+          <div style="font-size:24px;font-weight:700" id="stat-success">-</div>
+          <div style="font-size:12px;color:var(--muted)">Basari orani</div>
+        </div>
+        <div style="background:var(--card);border-radius:8px;padding:14px;text-align:center">
+          <div style="font-size:24px;font-weight:700" id="stat-latency">-</div>
+          <div style="font-size:12px;color:var(--muted)">Ort. sure</div>
+        </div>
+        <div style="background:var(--card);border-radius:8px;padding:14px;text-align:center">
+          <div style="font-size:24px;font-weight:700" id="stat-nosource">-</div>
+          <div style="font-size:12px;color:var(--muted)">Kaynaksiz yanit</div>
+        </div>
+      </div>
+      <div style="background:var(--card);border-radius:8px;padding:12px;font-size:13px">
+        <strong>Tip bazinda:</strong> <span id="admin-by-event">-</span>
+      </div>
+      <div style="background:var(--card);border-radius:8px;padding:12px;font-size:13px;margin-top:8px">
+        <strong>Hata dagilimi:</strong> <span id="admin-by-error">-</span>
+      </div>
+    </div>
+    <button class="modal-btn" onclick="closeAdminPanel()">Kapat</button>
+  </div>
+</div>
 <div id="app-page">
   <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar()"></div>
   <div class="app-layout">
@@ -1736,6 +1777,7 @@ html,body{background:#f4f7f2;color:#1b3d31}
         <div id="quota-unlimited-section" style="display:none">
           <div class="quota-unlimited">&#9733; Sınırsız soru hakkı</div>
         </div>
+        <button class="logout-btn" style="margin-bottom:8px" onclick="openAdminPanel()">Admin Paneli</button>
         <button class="logout-btn" style="margin-bottom:8px" onclick="open2FASetup()">2FA Ayarları</button>
         <button class="logout-btn" onclick="doLogout()">Çıkış Yap</button>
       </div>
@@ -1881,6 +1923,39 @@ async function do2FAVerify() {
 function close2FASetup() {
   document.getElementById('twofaSetupModal').classList.remove('show');
   document.getElementById('tfa-verify-code').value = '';
+}
+function openAdminPanel() {
+document.getElementById('admin-days').value = '7';
+document.getElementById('adminModal').classList.add('show');
+loadAdminMetrics();
+}
+
+function closeAdminPanel() {
+document.getElementById('adminModal').classList.remove('show');
+}
+
+async function loadAdminMetrics() {
+const days = document.getElementById('admin-days').value;
+const loading = document.getElementById('admin-loading');
+const content = document.getElementById('admin-content');
+loading.style.display = '';
+content.style.display = 'none';
+try {
+const res = await fetch(BACKEND_URL + '/admin/metrics/summary?days=' + days, { headers: { 'Authorization': 'Bearer ' + getToken() } });
+const d = await res.json();
+if (!res.ok) { loading.textContent = 'Hata: ' + (d.detail || res.status); return; }
+document.getElementById('stat-total').textContent = d.total;
+document.getElementById('stat-success').textContent = d.success_rate == null ? '-' : Math.round(d.success_rate * 100) + '%';
+document.getElementById('stat-latency').textContent = d.avg_latency_ms == null ? '-' : d.avg_latency_ms + ' ms';
+document.getElementById('stat-nosource').textContent = d.no_source_count;
+const fmt = obj => Object.entries(obj).map(([k, v]) => k + ': ' + v).join(' | ');
+document.getElementById('admin-by-event').textContent = Object.keys(d.by_event_type).length ? fmt(d.by_event_type) : 'Henuz veri yok';
+document.getElementById('admin-by-error').textContent = Object.keys(d.by_error_kind).length ? fmt(d.by_error_kind) : 'Yok';
+loading.style.display = 'none';
+content.style.display = '';
+} catch (e) {
+loading.textContent = 'Baglanti hatasi: ' + e;
+}
 }
 function clearSession() {
   try {
