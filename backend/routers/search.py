@@ -11,7 +11,7 @@ from backend.dependencies.quota import check_daily_quota
 from backend.logger import logger
 from backend.schemas.query_model import QueryResponse, QueryRequest
 from backend.services.session import ask_question
-
+from backend.services.embedding_guard import EmbeddingCircuitOpenError
 router = APIRouter(prefix="/search", tags=["Soru Sorma İşlemleri"])
 
 
@@ -66,7 +66,9 @@ current_user=Depends(get_current_user),
             latency_ms=int((time.monotonic() - t0) * 1000),
             error_kind=type(e).__name__,
         )
-        raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
+    except EmbeddingCircuitOpenError:
+        raise HTTPException(status_code=503,detail="Sistem geçici olarak meşgul. Lütfen birkaç dakika sonra tekrar deneyin.")
+    raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
 @router.post("/chat")
 async def chat(

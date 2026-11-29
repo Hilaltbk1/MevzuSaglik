@@ -10,7 +10,7 @@ from qdrant_client import QdrantClient
 import os
 from dotenv import load_dotenv
 from backend.logger import logger
-
+from backend.services.embedding_guard import GuardedEmbeddings
 load_dotenv()
 
 os.environ["LANGCHAIN_TRACING_V2"] = "false"
@@ -50,10 +50,10 @@ def initialize_vector_store(rebuild_db=False):
     chunks = None
     vector_store = None
     try:
-        embedding = GoogleGenerativeAIEmbeddings(
+        embedding = GuardedEmbeddings(GoogleGenerativeAIEmbeddings(
             model="models/gemini-embedding-001",
             output_dimensionality=3072
-        )
+        ))
 
         QDRANT_HOST    = os.getenv("QDRANT_HOST", "").strip().strip('\n').strip('\r')
         QDRANT_API_KEY = os.getenv("QDRANT_API_KEY", "").strip().strip('\n').strip('\r')
