@@ -60,13 +60,6 @@ except Exception as e:
 
 from backend.logger import logger
 
-# Chain'i önceden yükle (ilk kullanıcı beklemesin)
-try:
-    from backend.services.Retrievers import retrieval_chain
-    retrieval_chain()
-    print("✅ RAG zinciri önceden yüklendi")
-except Exception as e:
-    print(f"⚠️ RAG zinciri yüklenemedi: {e}")
 
 # Environment variable kontrolü
 REQUIRED_VARS = ["DATABASE_URL", "GOOGLE_API_KEY", "QDRANT_HOST", "QDRANT_API_KEY", "TENANT_API_KEY"]
@@ -75,7 +68,20 @@ if missing:
     logger.warning(f"Eksik environment variable'lar: {', '.join(missing)}")
 
 app = create_app()
+import threading
 
+def _rag_warmup():
+    """RAG zincirini arka planda yükle; sunucu acilisle beklemez."""
+    try:
+        from backend.services.Retrievers import retrieval_chain
+        retrieval_chain()
+        print("✅ RAG zinciri arka planda yüklendi")
+    except Exception as e:
+        print(f"⚠️ RAG zinciri yüklenemedi: {e}")
+
+@app.on_event("startup")
+def startup_warmup():
+    threading.Thread(target=_rag_warmup, daemon=True).start()
 # Gradio integration removed - This is a pure FastAPI HTML application.
 
 import csv
