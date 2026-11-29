@@ -3,12 +3,11 @@ import time
 from langchain_core.messages import HumanMessage, AIMessage
 from backend.schemas.query_model import QueryRequest, QueryResponse, SourceItem
 from backend.services.Retrievers import retrieval_chain
-from backend.services.chunking11 import source_label
 from backend.services.scope import classify_question, Scope
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from backend.database import crud
-
+from backend.services.chunking11 import source_label, madde_label
 OUT_OF_SCOPE_ANSWER = (
     "Bu soru sağlık mevzuatı kapsamı dışında. Ben kanun, yönetmelik, tebliğ ve "
     "uygulama rehberleri hakkında kaynaklı yanıt verebilirim. Sorunuzu mevzuatla "
@@ -105,7 +104,7 @@ def ask_question(
         sources_detail.append(SourceItem(
             title=label,
             url=meta.get("source_url") or meta.get("url") or "",
-            article=str(meta.get("Madde") or meta.get("madde") or meta.get("article") or ""),
+            article=madde_label(meta) or "",
             snippet=(doc.page_content or "")[:200],
         ))
 
