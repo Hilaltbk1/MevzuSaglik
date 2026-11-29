@@ -13,7 +13,7 @@ from sqlalchemy.orm import sessionmaker, Session
 from sqlalchemy.exc import SQLAlchemyError, DisconnectionError
 
 from backend.config.configuration import Settings
-
+from backend.schemas.metric_model import MetricEventModel  # noqa: F401
 # Logging setup
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

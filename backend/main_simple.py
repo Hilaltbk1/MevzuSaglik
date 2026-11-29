@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import os
 import csv
 from datetime import datetime
-
+from backend.schemas.metric_model import MetricEventModel  # noqa: F401
 app = FastAPI(title="MevzuSaglik Simple")
 
 # CORS middleware

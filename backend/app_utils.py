@@ -15,7 +15,7 @@ from backend.routers import search, history, session_router, admin, add_document
 import google.generativeai as genai
 from backend.routers.two_factor import router as two_factor_router
 from backend.logger import logger
-
+from backend.schemas.metric_model import MetricEventModel  # noqa: F401
 # Limiter nesnesi oluştur
 limiter = Limiter(key_func=get_remote_address)
 

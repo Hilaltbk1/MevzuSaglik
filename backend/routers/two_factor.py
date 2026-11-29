@@ -49,7 +49,10 @@ def setup_2fa(request: Request, current_user=Depends(get_current_user), db: Sess
 @limiter.limit("5/minute")
 async  def verify_2fa(request: Request, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
     """İlk kurulumda girilen 6 haneli kodu doğrular, 2FA'yı açar, kurtarma kodlarını verir."""
-    body = await request.json()
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=422, detail="Kod zorunludur.")
     code = (body.get("code") or "").strip()
     if not code or not current_user.totp_secret:
         raise HTTPException(status_code=400, detail="Kod zorunludur.")
@@ -72,7 +75,13 @@ async  def verify_2fa(request: Request, current_user=Depends(get_current_user), 
 @limiter.limit("10/minute")
 async def login_2fa(request: Request, db: Session = Depends(get_db)):
     """Şifre + 2FA kodu (veya kurtarma kodu) ile token verir."""
-    body = await request.json()
+    try:
+        body = await request.json()
+    except Exception:
+        from fastapi.responses import JSONResponse
+        return JSONResponse(status_code=422, content={"detail": "Body gerekli: user_name, password, code"})
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=422, detail="Body gerekli: user_name, password, code")
     user_name = (body.get("user_name") or "").strip()
     password  = body.get("password", "")
     code      = (body.get("code") or "").strip()

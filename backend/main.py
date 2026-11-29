@@ -4,6 +4,7 @@ import os
 
 # .env dosyasını yükle (root dizindeki .env'yi bul)
 from dotenv import load_dotenv
+from backend.schemas.metric_model import MetricEventModel  # noqa: F401
 # Ana dizindeki .env dosyasını bul
 root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 env_path = os.path.join(root_dir, ".env")

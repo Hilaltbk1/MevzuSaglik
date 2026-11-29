@@ -4,7 +4,7 @@ This file avoids problematic imports that cause issues with Python 3.9.
 """
 import sys
 import os
-
+from backend.schemas.metric_model import MetricEventModel  # noqa: F401
 # Add current directory to path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
