@@ -82,22 +82,9 @@ async def chat(
     if not user_input:
         raise HTTPException(status_code=400, detail="Mesaj gerekli")
 
-    import csv
-    import os
-    from datetime import datetime
+    from backend.services.metrics import log_metric
 
-    LOG_FILE    = "usage_logs.csv"
-    file_exists = os.path.isfile(LOG_FILE)
-    try:
-        with open(LOG_FILE, "a", newline="", encoding="utf-8") as f:
-            writer = csv.writer(f)
-            if not file_exists:
-                writer.writerow(["timestamp", "user_id"])
-            writer.writerow([datetime.now().strftime("%Y-%m-%d %H:%M:%S"), current_user.username])
-    except Exception as e:
-        from backend.services.metrics import log_metric
-        log_metric(user_id=current_user.id, tenant_id=current_user.tenant_id, event_type="chat")
-
+    log_metric(user_id=current_user.id, tenant_id=current_user.tenant_id, event_type="chat")
     try:
         container = retrieval_chain()
         response  = container.full_chain.invoke({
