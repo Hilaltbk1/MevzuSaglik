@@ -1,7 +1,7 @@
 from __future__ import annotations
 import time
 from langchain_core.messages import HumanMessage, AIMessage
-from backend.schemas.query_model import QueryRequest, QueryResponse
+from backend.schemas.query_model import QueryRequest, QueryResponse, SourceItem
 from backend.services.Retrievers import retrieval_chain
 from backend.services.chunking11 import source_label
 from backend.services.scope import classify_question, Scope
@@ -88,10 +88,26 @@ def ask_question(
 
     # Kaynakları listele (madde ve ek bilgisi varsa source_label ile dahil et)
     raw_docs = response.get("context", [])
-    sources  = list(set([
-        doc.metadata.get("source_label") or source_label(doc.metadata) or doc.metadata.get("Mevzuat_Adi", "Bilinmeyen")
-        for doc in raw_docs
-    ]))
+    sources = []
+    sources_detail = []
+    seen = set()
+    for doc in raw_docs:
+        meta = doc.metadata or {}
+        label = (
+                meta.get("source_label")
+                or source_label(meta)
+                or meta.get("Mevzuat_Adi", "Bilinmeyen")
+        )
+        if label in seen:
+            continue
+        seen.add(label)
+        sources.append(label)
+        sources_detail.append(SourceItem(
+            title=label,
+            url=meta.get("source_url") or meta.get("url") or "",
+            article=str(meta.get("Madde") or meta.get("madde") or meta.get("article") or ""),
+            snippet=(doc.page_content or "")[:200],
+        ))
 
     # AI mesajını kaydet
     crud.create_message(db, s_id, answer, "ai")
@@ -110,6 +126,7 @@ def ask_question(
         sources=sources,
         status="success",
         session_uuid=request.session_uuid,
+        sources_detail=sources_detail,
     )
 
 def get_session_history(db: Session, uuid: str):
