@@ -1678,6 +1678,27 @@ html,body{background:#f4f7f2;color:#1b3d31}
     <button class="modal-btn" onclick="doSubmit2FA()">Dogrula</button>
   </div>
 </div>
+<!-- 2FA Setup Modal -->
+<div class="modal-overlay" id="twofaSetupModal">
+  <div class="modal">
+    <div class="modal-logo" style="justify-content:center">🔒 Iki Adimli Dogrulama Kurulumu</div>
+    <div id="tfa-step1">
+      <div class="modal-sub">1. QR kodu authenticator uygulamanizla okutun</div>
+      <div style="text-align:center"><img id="tfa-qr" style="width:220px;border:8px solid #fff;border-radius:8px" alt="QR"/></div>
+      <p style="text-align:center;font-size:12px;color:var(--muted);word-break:break-all" id="tfa-secret"></p>
+      <div class="form-group">
+        <input type="text" id="tfa-verify-code" class="form-input" placeholder="6 haneli kod" maxlength="6" inputmode="numeric" autocomplete="one-time-code" onkeydown="if(event.key==='Enter') do2FAVerify()"/>
+      </div>
+      <button class="modal-btn" onclick="do2FAVerify()">Dogrula ve Etkinlestir</button>
+      <p style="text-align:center;margin-top:12px"><a href="#" style="color:var(--muted);font-size:13px" onclick="close2FASetup()">Iptal</a></p>
+    </div>
+    <div id="tfa-step2" style="display:none">
+      <div class="modal-sub">✅ 2FA etkinlestirildi. Kurtarma kodlarinizi guvenli bir yere kaydedin - tekrar gosterilmeyecek.</div>
+      <div id="tfa-recovery" style="font-family:monospace;font-size:13px;line-height:1.8;text-align:center;background:var(--card);border-radius:8px;padding:12px"></div>
+      <button class="modal-btn" onclick="close2FASetup()">Tamam</button>
+    </div>
+  </div>
+</div>
 <div id="app-page">
   <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar()"></div>
   <div class="app-layout">
@@ -1715,6 +1736,7 @@ html,body{background:#f4f7f2;color:#1b3d31}
         <div id="quota-unlimited-section" style="display:none">
           <div class="quota-unlimited">&#9733; Sınırsız soru hakkı</div>
         </div>
+        <button class="logout-btn" style="margin-bottom:8px" onclick="open2FASetup()">2FA Ayarları</button>
         <button class="logout-btn" onclick="doLogout()">Çıkış Yap</button>
       </div>
     </div>
@@ -1829,6 +1851,36 @@ function loadSession() {
     }
   } catch(e) {}
   return false;
+}
+async function open2FASetup() {
+  try {
+    const res = await fetch(BACKEND_URL + '/auth/2fa/setup', { method: 'POST', headers: { 'Authorization': 'Bearer ' + _accessToken } });
+    const d = await res.json();
+    if (!res.ok) { alert('Kurulum baslatilamadi: ' + (d.detail || res.status)); return; }
+    document.getElementById('tfa-qr').src = 'data:image/png;base64,' + d.qr_base64;
+    document.getElementById('tfa-secret').textContent = 'Gizli anahtar: ' + d.secret;
+    document.getElementById('tfa-step1').style.display = '';
+    document.getElementById('tfa-step2').style.display = 'none';
+    document.getElementById('twofaSetupModal').classList.add('show');
+  } catch (e) { alert('Baglanti hatasi: ' + e); }
+}
+
+async function do2FAVerify() {
+  const code = document.getElementById('tfa-verify-code').value.trim();
+  if (!code) return;
+  try {
+    const res = await fetch(BACKEND_URL + '/auth/2fa/verify', { method: 'POST', headers: { 'Authorization': 'Bearer ' + _accessToken, 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code }) });
+    const d = await res.json();
+    if (!res.ok) { alert('Kod dogrulanamadi: ' + (d.detail || res.status)); return; }
+    document.getElementById('tfa-recovery').textContent = d.recovery_codes.join('  ');
+    document.getElementById('tfa-step1').style.display = 'none';
+    document.getElementById('tfa-step2').style.display = '';
+  } catch (e) { alert('Baglanti hatasi: ' + e); }
+}
+
+function close2FASetup() {
+  document.getElementById('twofaSetupModal').classList.remove('show');
+  document.getElementById('tfa-verify-code').value = '';
 }
 function clearSession() {
   try {
