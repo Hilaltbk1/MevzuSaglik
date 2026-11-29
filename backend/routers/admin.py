@@ -20,7 +20,7 @@ from backend.schemas.document_model import CategoryModel, DocumentCategoryModel,
 from backend.schemas.log_model import LogModel
 from backend.schemas.tenant_model import PlanType, TenantModel
 from backend.schemas.user_model import UserModel
-
+from backend.schemas.metric_model import MetricEventModel
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
@@ -446,4 +446,71 @@ def analytics_ops(
     return {
         "total_requests": total or 0,
         "avg_latency_ms": round(avg_latency, 1) if avg_latency else None,
+    }
+@router.get("/metrics/summary")
+def metrics_summary(
+days: int = 7,
+db: Session = Depends(get_db),
+admin_user: UserModel = Depends(require_admin),
+):
+    since = datetime.utcnow() - timedelta(days=days)
+
+    rows = (
+
+        db.query(MetricEventModel)
+
+        .filter(MetricEventModel.created_at >= since)
+
+        .all()
+
+    )
+
+    total = len(rows)
+
+    by_event: Counter = Counter()
+
+    by_error: Counter = Counter()
+
+    success_count = 0
+
+    latency_total = 0
+
+    latency_count = 0
+
+    no_source_count = 0
+
+    for r in rows:
+
+        by_event[r.event_type] += 1
+
+        if r.error_kind:
+            by_error[r.error_kind] += 1
+
+        if r.success:
+            success_count += 1
+
+        if r.latency_ms is not None:
+            latency_total += r.latency_ms
+
+            latency_count += 1
+
+        if r.no_source:
+            no_source_count += 1
+
+    return {
+
+        "days": days,
+
+        "total": total,
+
+        "success_rate": round(success_count / total, 3) if total else None,
+
+        "avg_latency_ms": round(latency_total / latency_count) if latency_count else None,
+
+        "no_source_count": no_source_count,
+
+        "by_event_type": dict(by_event),
+
+        "by_error_kind": dict(by_error),
+
     }
