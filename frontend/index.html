@@ -1375,6 +1375,13 @@ html,body{background:#f4f7f2;color:#1b3d31}
 .btn-primary:hover{background:#2a6350;box-shadow:0 8px 25px rgba(31,79,63,.25)}
 .btn-gold{background:linear-gradient(135deg,#1f4f3f,#2a6350)}
 .modal .btn-ghost{color:#5d6a63;border-color:#d5d9cd}
+
+.source-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:6px 0;font-size:13px}
+.src-no{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.src-title{font-weight:600;margin:2px 0}
+.src-article{display:inline-block;background:rgba(166,46,46,.12);color:var(--accent);border-radius:6px;padding:1px 8px;font-size:12px;font-weight:600;margin:4px 0}
+.src-snippet{color:var(--muted);font-size:12px;font-style:italic;margin-top:4px}
+.evidence-warning{background:rgba(226,158,26,.15);border:1px solid rgba(226,158,26,.4);color:#8a5a00;border-radius:10px;padding:10px 14px;font-size:13px;margin:6px 0}
 </style>
 </head>
 <body>
@@ -2388,7 +2395,7 @@ async function sendMessage() {
       return;
     }
     const data = await res.json();
-    appendMessage('ai', data.answer, data.sources || []);
+    appendMessage('ai', data.answer, data.sources || [], data.sources_detail, data.status);
     updateQuota();
   } catch(e) {
     console.error('Bağlantı hatası:', e);
@@ -2397,18 +2404,33 @@ async function sendMessage() {
   }
 }
 
-function appendMessage(role, text, sources=[]) {
-  const container  = document.getElementById('messages-container');
-  const now        = new Date().toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit'});
-  const avatarText = role === 'user' ? (currentUser[0]?.toUpperCase() || 'K') : '&#9877;';
-  const div        = document.createElement('div');
-  div.className    = 'message ' + role;
-  let sh = '';
-  if (sources.length > 0) sh = '<div class="message-sources">' + sources.map(s => '<div class="source-chip">&#128218; ' + s + '</div>').join('') + '</div>';
-  div.innerHTML = '<div class="message-avatar">' + avatarText + '</div><div class="message-content"><div class="message-bubble">' + text.replace(/\n/g,'<br/>') + '</div>' + sh + '<div class="message-time">' + now + '</div></div>';
-  container.appendChild(div);
-  container.scrollTop = container.scrollHeight;
-  return div;
+function escapeHtml(s) {
+return String(s).replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>');
+}
+
+function appendMessage(role, text, sources=[], detail=null, status=null) {
+const container  = document.getElementById('messages-container');
+const now        = new Date().toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit'});
+const avatarText = role === 'user' ? (currentUser[0]?.toUpperCase() || 'K') : '⚕';
+const div        = document.createElement('div');
+div.className    = 'message ' + role;
+let sh = '';
+if (sources.length > 0) {
+const cards = sources.map((s, i) => {
+const d = detail && detail[i] ? detail[i] : null;
+if (!d) return '<div class="source-chip">📚 ' + escapeHtml(s) + '</div>';
+const art  = d.article ? '<div class="src-article">' + escapeHtml(d.article) + '</div>' : '';
+const snip = d.snippet ? '<div class="src-snippet">' + escapeHtml(d.snippet).replace(/\n/g, ' ') + '...</div>' : '';
+return '<div class="source-card"><div class="src-no">Kaynak ' + (i+1) + '</div><div class="src-title">📚 ' + escapeHtml(d.title || s) + '</div>' + art + snip + '</div>';
+});
+sh = '<div class="message-sources">' + cards.join('') + '</div>';
+} else if (role === 'ai' && status === 'success') {
+sh = '<div class="evidence-warning">⚠ Bu yanıta kaynak bulunamadı. Lütfen bilgileri resmî kaynaklardan doğrulayın.</div>';
+}
+div.innerHTML = '<div class="message-avatar">' + avatarText + '</div><div class="message-content"><div class="message-bubble">' + text.replace(/\n/g,'<br/>') + '</div>' + sh + '<div class="message-time">' + now + '</div></div>';
+container.appendChild(div);
+container.scrollTop = container.scrollHeight;
+return div;
 }
 
 function appendTyping() {
