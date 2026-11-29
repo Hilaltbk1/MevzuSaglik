@@ -2057,28 +2057,28 @@ async function doSubmitAuth() {
 
     // Önce uygulamayı aç
     openApp();
-    
+
     // Sonra arka planda plan bilgisini güncelle
     fetchAndUpdateUserPlan().catch(e => console.error('Plan bilgisi alınamadı:', e));
 
     try {
       const p = localStorage.getItem('ms_paid_plan');
-      if (p) { 
-        localStorage.removeItem('ms_paid_plan'); 
-        updateSidebarPlan(p); 
-        applyQuotaForPlan(p); 
-        setTimeout(() => appendMessage('ai', planSuccessMsg(p), []), 800); 
-        setTimeout(() => updateQuota(), 3000); 
-        return; 
+      if (p) {
+        localStorage.removeItem('ms_paid_plan');
+        updateSidebarPlan(p);
+        applyQuotaForPlan(p);
+        setTimeout(() => appendMessage('ai', planSuccessMsg(p), []), 800);
+        setTimeout(() => updateQuota(), 3000);
+        return;
       }
     } catch(e) {}
 
-    if (pendingPlan && currentTenantId) { 
-      const pl = pendingPlan; 
-      pendingPlan = null; 
-      await goToCheckout(pl); 
-    } else { 
-      pendingPlan = null; 
+    if (pendingPlan && currentTenantId) {
+      const pl = pendingPlan;
+      pendingPlan = null;
+      await goToCheckout(pl);
+    } else {
+      pendingPlan = null;
     }
 
   } catch(e) { alert('Bağlantı hatası.'); console.error(e); }
@@ -2144,7 +2144,7 @@ async function doForgotPassword() {
     const res  = await fetch(BACKEND_URL + '/auth/forgot-password', { method: 'POST', headers: HEADERS, body: JSON.stringify({ email }) });
     const data = await res.json();
     console.log('Backend yanıtı:', res.status, data);
-    
+
     if (res.ok) {
       forgotPasswordEmail = email;
       alert(data.message || 'Kod e-postanıza gönderildi!');
@@ -2156,9 +2156,9 @@ async function doForgotPassword() {
     } else {
       alert('Hata: ' + (data.detail || data.message || 'Bilinmeyen hata'));
     }
-  } catch(e) { 
+  } catch(e) {
     console.error('Bağlantı hatası:', e);
-    alert('Bağlantı hatası: ' + e.message); 
+    alert('Bağlantı hatası: ' + e.message);
   }
 }
 
@@ -2170,7 +2170,7 @@ async function doResetPassword() {
   if (!email) { alert('E-posta adresi bulunamadı. Lütfen tekrar deneyin.'); return; }
   if (!token) { alert('Sıfırlama kodu zorunludur.'); return; }
   if (!newPw) { alert('Yeni parola zorunludur.'); return; }
-  
+
   if (!validatePassword(newPw)) {
     alert('Parola en az 8 karakter, 1 büyük harf, 1 rakam ve 1 özel karakter içermelidir.');
     return;
@@ -2180,7 +2180,7 @@ async function doResetPassword() {
     const res  = await fetch(BACKEND_URL + '/auth/reset-password', { method: 'POST', headers: HEADERS, body: JSON.stringify({ email, token, new_password: newPw }) });
     const data = await res.json();
     console.log('Backend yanıtı:', res.status, data);
-    
+
     if (res.ok) {
       alert('Parolanız başarıyla güncellendi! Şimdi giriş yapabilirsiniz.');
       document.getElementById('forgotModal').classList.remove('show');
@@ -2189,9 +2189,9 @@ async function doResetPassword() {
     } else {
       alert('Hata: ' + (data.detail || data.message || 'Bilinmeyen hata'));
     }
-  } catch(e) { 
+  } catch(e) {
     console.error('Bağlantı hatası:', e);
-    alert('Bağlantı hatası: ' + e.message); 
+    alert('Bağlantı hatası: ' + e.message);
   }
 }
 
@@ -2223,7 +2223,7 @@ async function goToCheckout(plan) {
     if (data.checkout_url) {
       // Ödeme sayfasını popup'ta aç
       const paymentWindow = window.open(data.checkout_url, 'payment', 'width=800,height=600,left=100,top=100');
-      
+
       // Popup kapatılıp geri dönüldüğünde sayfayı yenile
       const checkInterval = setInterval(() => {
         if (paymentWindow.closed) {
@@ -2263,10 +2263,10 @@ async function sendMessage() {
     const data = await res.json();
     appendMessage('ai', data.answer, data.sources || []);
     updateQuota();
-  } catch(e) { 
+  } catch(e) {
     console.error('Bağlantı hatası:', e);
-    removeTyping(tid); 
-    appendMessage('ai', '❌ Bağlantı hatası: ' + e.message, []); 
+    removeTyping(tid);
+    appendMessage('ai', '❌ Bağlantı hatası: ' + e.message, []);
   }
 }
 
@@ -2420,23 +2420,23 @@ async function handleUpload(input) {
   status.textContent = '⏳ Dosya(lar) yükleniyor...';
   const form = new FormData();
   for (const f of input.files) form.append('files', f);
-  
+
   // Dosya yükleme için header (multipart olduğu için Content-Type ekleme, browser belirler)
   const h = authHeaders();
   delete h['Content-Type']; // FormData için Content-Type browser'a bırakılmalı
-  
+
   input.value = '';
   try {
     const res  = await fetch(BACKEND_URL + '/add_documents/add', {
-      method: 'POST', 
+      method: 'POST',
       headers: h,
       body: form
     });
     const d    = await res.json();
-    if (!res.ok) { 
-      status.style.color = '#ff6b6b'; 
-      status.textContent = d.detail || 'Yükleme başarısız'; 
-      return; 
+    if (!res.ok) {
+      status.style.color = '#ff6b6b';
+      status.textContent = d.detail || 'Yükleme başarısız';
+      return;
     }
     const taskId = d.task_id;
     status.textContent = '⏳ İşleniyor, lütfen bekleyin...';
@@ -2478,7 +2478,7 @@ async function doLogout() {
       await fetch(BACKEND_URL + '/auth/logout', { method: 'POST', headers: authHeaders() });
     }
   } catch(e) { console.error('Logout isteği gönderilemedi:', e); }
-  
+
   clearSession(); currentUser = ''; currentSessionUUID = ''; currentTenantId = null; currentUserPlan = 'free'; messageCount = 0;
   document.getElementById('app-page').style.display     = 'none';
   document.getElementById('landing-page').style.display = 'block';
