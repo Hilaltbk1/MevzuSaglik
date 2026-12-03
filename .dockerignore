@@ -1,14 +1,47 @@
-.venv
-.git
+# Node
+frontend/node_modules
+frontend/build
+frontend/.env
+frontend/.env.local
+
+# Python
 __pycache__
 *.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+*.egg
+*.egg-info
+dist
+build
+.venv
+venv
 .env
-db_data/
-qdrant_storage/
-backups/
-*.jsonl
-*.csv
-backend/data/
-backend/evaluation/data/
-*.pkl
-.env
+
+# Git
+.git
+.gitignore
+.gitattributes
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Misc
+*.log
+*.md
+!README.md
+.kiro
+old_frontend_archive.zip
+OLD_FRONTEND_README.md
+FEATURE_COMPARISON.md
+QUICK_START.md
+START_BACKEND.md
