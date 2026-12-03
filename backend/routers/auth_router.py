@@ -172,14 +172,14 @@ async def login_user(request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=403, detail="Hesabınız devre dışı bırakılmış. Destek ile iletişime geçin.")
 
     # 5 yanlış denemede 15 dakika kilit
-    if user.locked_until and datetime.now() < user.locked_until:
-        kalan = int((user.locked_until - datetime.now()).total_seconds() // 60) + 1
+    if user.locked_until and timeutil.utcnow() < user.locked_until:
+        kalan = int((user.locked_until - timeutil.utcnow()).total_seconds() // 60) + 1
         raise HTTPException(status_code=429, detail=f"Çok fazla başarısız deneme. {kalan} dakika sonra tekrar deneyin.")
 
     if not verify_password(password, user.password_hash):
         user.failed_attempts = (user.failed_attempts or 0) + 1
         if user.failed_attempts >= 5:
-            user.locked_until = datetime.now() + timedelta(minutes=15)
+            user.locked_until = timeutil.utcnow() + timedelta(minutes=15)
         db.commit()
         raise HTTPException(status_code=401, detail="Geçersiz kullanıcı adı veya parola.")
 

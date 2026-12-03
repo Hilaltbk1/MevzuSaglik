@@ -1,0 +1,482 @@
+import React, { useState, useEffect, useRef } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { useNavigate } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
+import { 
+  LogOut, 
+  MessageSquare, 
+  Plus, 
+  Send, 
+  Upload, 
+  Loader2,
+  Clock,
+  User,
+  AlertCircle
+} from "lucide-react";
+import { toast } from "sonner";
+import { sessionAPI, chatAPI, documentAPI } from "@/lib/api";
+
+const EASE = [0.16, 1, 0.3, 1];
+
+export function Chat() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const messagesEndRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  // States
+  const [sessions, setSessions] = useState([]);
+  const [currentSessionId, setCurrentSessionId] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [inputMessage, setInputMessage] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [isLoadingSessions, setIsLoadingSessions] = useState(true);
+
+  // Scroll to bottom of messages
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  // Load sessions on mount
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    loadSessions();
+  }, []);
+
+  // Load session history when session changes
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (currentSessionId) {
+      loadSessionHistory(currentSessionId);
+    }
+  }, [currentSessionId]);
+
+  // Load all sessions
+  const loadSessions = async () => {
+    setIsLoadingSessions(true);
+    try {
+      const data = await sessionAPI.getSessions();
+      setSessions(data || []);
+      
+      // Auto-select first session or create new one
+      if (data && data.length > 0) {
+        setCurrentSessionId(data[0].session_uuid);
+      } else {
+        await handleNewSession();
+      }
+    } catch (error) {
+      console.error("Sessions yüklenemedi:", error);
+      toast.error("Sohbetler yüklenemedi");
+    } finally {
+      setIsLoadingSessions(false);
+    }
+  };
+
+  // Load session history
+  const loadSessionHistory = async (sessionId) => {
+    setIsLoading(true);
+    try {
+      const data = await sessionAPI.getSessionHistory(sessionId);
+      
+      if (data && data.length > 0 && data[0].messages) {
+        const formatted = formatMessages(data[0].messages);
+        setMessages(formatted);
+      } else {
+        setMessages([]);
+      }
+    } catch (error) {
+      console.error("Geçmiş yüklenemedi:", error);
+      setMessages([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Format messages from backend
+  const formatMessages = (backendMessages) => {
+    const formatted = [];
+    let tempUser = null;
+
+    backendMessages.forEach((msg) => {
+      const content = msg.content || "";
+      const sender = msg.sender || "human";
+
+      if (sender === "human") {
+        tempUser = content;
+      } else {
+        formatted.push({
+          user: tempUser,
+          assistant: content,
+        });
+        tempUser = null;
+      }
+    });
+
+    // If there's a dangling user message
+    if (tempUser) {
+      formatted.push({
+        user: tempUser,
+        assistant: null,
+      });
+    }
+
+    return formatted;
+  };
+
+  // Create new session
+  const handleNewSession = async () => {
+    try {
+      const data = await sessionAPI.createSession(user?.userName);
+      const newSessionId = data.session_uuid;
+      
+      setCurrentSessionId(newSessionId);
+      setMessages([]);
+      
+      // Reload sessions list (don't auto-select, keep current)
+      const updatedSessions = await sessionAPI.getSessions();
+      setSessions(updatedSessions || []);
+      
+      toast.success("Yeni sohbet başlatıldı");
+    } catch (error) {
+      console.error("Yeni session oluşturulamadı:", error);
+      toast.error("Yeni sohbet başlatılamadı");
+    }
+  };
+
+  // Send message
+  const handleSendMessage = async (e) => {
+    e.preventDefault();
+    
+    if (!inputMessage.trim() || !currentSessionId) return;
+
+    const userMessage = inputMessage.trim();
+    setInputMessage("");
+    setIsSending(true);
+
+    // Optimistically add user message
+    setMessages((prev) => [...prev, { user: userMessage, assistant: null }]);
+
+    try {
+      const response = await chatAPI.sendMessage(
+        userMessage,
+        user?.userName,
+        currentSessionId,
+        user?.userName
+      );
+
+      const assistantMessage = response.response || "Yanıt alınamadı.";
+
+      // Update the last message with assistant response
+      setMessages((prev) => {
+        const newMessages = [...prev];
+        newMessages[newMessages.length - 1].assistant = assistantMessage;
+        return newMessages;
+      });
+    } catch (error) {
+      console.error("Mesaj gönderilemedi:", error);
+      
+      // Update with error message
+      setMessages((prev) => {
+        const newMessages = [...prev];
+        newMessages[newMessages.length - 1].assistant = 
+          "❌ Bir hata oluştu. Lütfen tekrar deneyin.";
+        return newMessages;
+      });
+
+      if (error.response?.status === 429) {
+        toast.error("Günlük limitinize ulaştınız");
+      } else {
+        toast.error("Mesaj gönderilemedi");
+      }
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  // Handle file upload
+  const handleFileUpload = async (e) => {
+    const files = Array.from(e.target.files || []);
+    
+    if (files.length === 0) return;
+
+    if (user?.plan === "free") {
+      toast.error("Ücretsiz planda belge yükleyemezsiniz. Pro plana yükseltin.");
+      return;
+    }
+
+    toast.loading("Belgeler yükleniyor...", { id: "upload" });
+
+    try {
+      const response = await documentAPI.uploadDocuments(files);
+      toast.success(response.message || "Belgeler başarıyla yüklendi", { id: "upload" });
+    } catch (error) {
+      console.error("Belge yüklenemedi:", error);
+      
+      if (error.response?.status === 403) {
+        toast.error("Belge yükleme yetkiniz yok", { id: "upload" });
+      } else {
+        toast.error("Belgeler yüklenemedi", { id: "upload" });
+      }
+    }
+
+    // Reset file input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  // Handle logout
+  const handleLogout = async () => {
+    await logout();
+    navigate("/login");
+  };
+
+  // Get plan badge
+  const getPlanBadge = (plan) => {
+    const badges = {
+      free: { label: "Ücretsiz", color: "text-[#4C4C54] bg-[#F1F1F3]" },
+      pro: { label: "Pro", color: "text-[#7B1E2E] bg-[#D08A97]/30" },
+      enterprise: { label: "Enterprise", color: "text-[#0A0A0B] bg-[#D4AF37]/30" },
+    };
+    return badges[plan] || badges.free;
+  };
+
+  const badge = getPlanBadge(user?.plan);
+
+  return (
+    <div className="relative h-screen overflow-hidden bg-[var(--paper)]">
+      {/* Background layers */}
+      <div className="weave" aria-hidden="true" />
+      <div className="blueprint" aria-hidden="true" />
+      <div className="grain" aria-hidden="true" />
+
+      {/* Header */}
+      <motion.header
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, ease: EASE }}
+        className="relative z-10 border-b border-[var(--hairline)] bg-white/70 backdrop-blur-md"
+      >
+        <div className="mx-auto max-w-full px-6 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <h1 className="font-logo text-2xl text-[var(--ink)]">
+                Mevzu<span className="gold-text">Sağlık</span>
+              </h1>
+              <div className="hidden sm:flex items-center gap-2 text-sm text-[#4C4C54]">
+                <span>·</span>
+                <span>
+                  <span className="font-semibold text-[var(--ink)]">{user?.userName}</span>
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${badge.color}`}>
+                {badge.label}
+              </span>
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-2 rounded-full border border-[var(--hairline)] bg-white px-4 py-2 text-sm font-medium text-[var(--ink)] transition-all hover:border-[var(--burgundy)] hover:text-[var(--burgundy)]"
+              >
+                <LogOut size={16} />
+                <span className="hidden sm:inline">Çıkış</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </motion.header>
+
+      {/* Main Layout */}
+      <div className="relative z-[2] flex h-[calc(100vh-73px)]">
+        {/* Sidebar - Sessions */}
+        <motion.aside
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.7, ease: EASE }}
+          className="hidden md:flex w-80 flex-col border-r border-[var(--hairline)] bg-white/50 backdrop-blur-sm"
+        >
+          {/* New Session Button */}
+          <div className="p-4">
+            <button
+              onClick={handleNewSession}
+              className="btn-navy w-full group flex items-center justify-center gap-2"
+            >
+              <Plus size={16} />
+              Yeni Sohbet
+            </button>
+          </div>
+
+          {/* Upload Button */}
+          <div className="px-4 pb-4">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              onChange={handleFileUpload}
+              className="hidden"
+              accept=".pdf,.doc,.docx,.txt"
+            />
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={user?.plan === "free"}
+              className="btn-ghost w-full flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Upload size={16} />
+              Belge Yükle
+            </button>
+            {user?.plan === "free" && (
+              <p className="mt-2 text-xs text-center text-[#4C4C54]">
+                Pro plan gerekli
+              </p>
+            )}
+          </div>
+
+          {/* Sessions List */}
+          <div className="flex-1 overflow-y-auto px-4">
+            <h3 className="mb-3 text-sm font-semibold text-[#4C4C54]">
+              Sohbetleriniz
+            </h3>
+            {isLoadingSessions ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 size={20} className="animate-spin text-[var(--burgundy)]" />
+              </div>
+            ) : sessions.length === 0 ? (
+              <p className="text-sm text-[#6C6C74] text-center py-4">
+                Henüz sohbet yok
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {sessions.map((session) => (
+                  <button
+                    key={session.session_uuid}
+                    onClick={() => setCurrentSessionId(session.session_uuid)}
+                    className={`w-full rounded-lg border p-3 text-left transition-all ${
+                      currentSessionId === session.session_uuid
+                        ? "border-[var(--burgundy)] bg-[var(--burgundy)]/5"
+                        : "border-[var(--hairline)] bg-white hover:border-[var(--burgundy)]/30"
+                    }`}
+                  >
+                    <div className="flex items-start gap-2">
+                      <MessageSquare size={16} className="mt-0.5 shrink-0 text-[var(--burgundy)]" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-[var(--ink)]">
+                          {session.title || "Yeni Sohbet"}
+                        </p>
+                        {session.created_at && (
+                          <p className="mt-1 flex items-center gap-1 text-xs text-[#6C6C74]">
+                            <Clock size={12} />
+                            {new Date(session.created_at).toLocaleDateString("tr-TR")}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </motion.aside>
+
+        {/* Chat Area */}
+        <div className="flex flex-1 flex-col">
+          {/* Messages */}
+          <div className="flex-1 overflow-y-auto px-6 py-6">
+            {isLoading ? (
+              <div className="flex h-full items-center justify-center">
+                <Loader2 size={32} className="animate-spin text-[var(--burgundy)]" />
+              </div>
+            ) : messages.length === 0 ? (
+              <div className="flex h-full flex-col items-center justify-center text-center">
+                <div className="mb-4 rounded-full bg-[var(--burgundy)]/10 p-4">
+                  <MessageSquare size={32} className="text-[var(--burgundy)]" />
+                </div>
+                <h2 className="font-display text-2xl font-semibold text-[var(--ink)] mb-2">
+                  Mevzuat sorunuzu sorun
+                </h2>
+                <p className="text-[#4C4C54] max-w-md">
+                  Sağlık mevzuatı hakkında merak ettiklerinizi yazın, 
+                  kaynaklarıyla birlikte yanıt alın.
+                </p>
+              </div>
+            ) : (
+              <div className="mx-auto max-w-4xl space-y-6">
+                <AnimatePresence>
+                  {messages.map((msg, index) => (
+                    <motion.div
+                      key={index}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.4, ease: EASE }}
+                      className="space-y-4"
+                    >
+                      {/* User Message */}
+                      {msg.user && (
+                        <div className="flex justify-end">
+                          <div className="max-w-[80%] rounded-2xl bg-[var(--burgundy)] px-5 py-3 text-white">
+                            <p className="text-[15px] leading-relaxed">{msg.user}</p>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Assistant Message */}
+                      {msg.assistant ? (
+                        <div className="flex justify-start">
+                          <div className="max-w-[80%] rounded-2xl border border-[var(--hairline)] bg-white px-5 py-4 shadow-sm">
+                            <p className="text-[15px] leading-relaxed text-[var(--ink)] whitespace-pre-wrap">
+                              {msg.assistant}
+                            </p>
+                          </div>
+                        </div>
+                      ) : msg.user ? (
+                        <div className="flex justify-start">
+                          <div className="max-w-[80%] rounded-2xl border border-[var(--hairline)] bg-white px-5 py-4">
+                            <Loader2 size={20} className="animate-spin text-[var(--burgundy)]" />
+                          </div>
+                        </div>
+                      ) : null}
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+                <div ref={messagesEndRef} />
+              </div>
+            )}
+          </div>
+
+          {/* Input Area */}
+          <div className="border-t border-[var(--hairline)] bg-white/70 px-6 py-4 backdrop-blur-md">
+            <form onSubmit={handleSendMessage} className="mx-auto max-w-4xl">
+              <div className="flex gap-3">
+                <input
+                  type="text"
+                  value={inputMessage}
+                  onChange={(e) => setInputMessage(e.target.value)}
+                  placeholder="Mevzuat sorunuzu yazın..."
+                  disabled={isSending || !currentSessionId}
+                  className="flex-1 rounded-xl border border-[var(--hairline)] bg-white px-5 py-3.5 text-[15px] text-[var(--ink)] outline-none transition-all placeholder:text-[#6C6C74] focus:border-[var(--burgundy)] focus:ring-2 focus:ring-[var(--burgundy)]/20 disabled:cursor-not-allowed disabled:opacity-50"
+                />
+                <button
+                  type="submit"
+                  disabled={isSending || !inputMessage.trim() || !currentSessionId}
+                  className="btn-navy flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isSending ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <Send size={16} />
+                  )}
+                  <span className="hidden sm:inline">Gönder</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

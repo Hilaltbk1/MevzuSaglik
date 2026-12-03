@@ -36,7 +36,7 @@
 ## 📋 DETAYLI KONTROL
 
 ### Plan Kalıcılığı
-**Dosya**: `frontend/index.html`
+**Dosya**: `n1frontend/index.html`
 **Kontrol**: localStorage'da `ms_plan` kaydediliyor mu?
 
 ### Dosya Yükleme
