@@ -1,7 +1,11 @@
 ﻿/** @type {import('tailwindcss').Config} */
+const path = require('path');
 module.exports = {
   darkMode: ["class"],
-  content: ["./src/**/*.{js,jsx,ts,tsx}", "./public/index.html"],
+  content: [
+    path.resolve(__dirname, './src/**/*.{js,jsx,ts,tsx}'),
+    path.resolve(__dirname, './public/index.html'),
+  ],
   theme: {
     extend: {
       borderRadius: {
