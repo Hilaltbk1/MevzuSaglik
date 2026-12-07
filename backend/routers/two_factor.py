@@ -3,6 +3,8 @@ import base64
 import hashlib
 import io
 import secrets
+from datetime import timedelta
+
 import pyotp
 import qrcode
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -109,7 +111,15 @@ async def login_2fa(request: Request, db: Session = Depends(get_db)):
             ok = True
 
     if not ok:
+        user.failed_attempts = (user.failed_attempts or 0) + 1
+        if user.failed_attempts >= 5:
+            user.locked_until = timeutil.utcnow() + timedelta(minutes=15)
+        db.commit()
         raise HTTPException(status_code=401, detail="Geçersiz doğrulama kodu.")
+
+    # Başarılı 2FA → kilidi temizle
+    user.failed_attempts = 0
+    user.locked_until = None
 
     db.commit()  # kullanılan kurtarma kodunu düşür
 
