@@ -21,7 +21,7 @@ class ChatRequest(BaseModel):
 
 
 @router.post("/ask", response_model=QueryResponse)
-async def create_query(
+def create_query(
 request: QueryRequest,
 db: Session = Depends(get_db),
 current_user=Depends(get_current_user),
@@ -75,7 +75,7 @@ current_user=Depends(get_current_user),
     raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
 @router.post("/chat")
-async def chat(
+def chat(
     request: ChatRequest,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
@@ -96,6 +96,7 @@ async def chat(
         response  = container.full_chain.invoke({
             "input":           user_input,
             "chat_history":    [],
+            "current_user_id": current_user.id,
             "current_user_id": current_user.id,
         })
         return {"response": response["answer"]}

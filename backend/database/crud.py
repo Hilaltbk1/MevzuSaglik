@@ -118,7 +118,7 @@ def _pdf_to_doc(
         return None
 
 
-async def upload_files_background(
+def upload_files_background(
     file_data: list,
     owner_id: int | None = None,
     access_scope: str = "public",

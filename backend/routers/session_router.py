@@ -23,7 +23,7 @@ router = APIRouter(
 
 @router.post("/create_session")
 @limiter.limit("20/minute")
-async def create_new_session_api(
+def create_new_session_api(
     request: Request,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
@@ -40,7 +40,7 @@ async def create_new_session_api(
 
 @router.get("/sessions")
 @limiter.limit("30/minute")
-async def get_user_sessions_api(
+def get_user_sessions_api(
     request: Request,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
@@ -69,7 +69,7 @@ async def get_user_sessions_api(
 
 @router.get("/user_quota")
 @limiter.limit("30/minute")
-async def get_user_quota_api(
+def get_user_quota_api(
     request: Request,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
@@ -100,7 +100,7 @@ async def get_user_quota_api(
 
 @router.get("/user_plan")
 @limiter.limit("30/minute")
-async def get_user_plan_api(
+def get_user_plan_api(
     request: Request,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),

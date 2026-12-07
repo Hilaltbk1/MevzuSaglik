@@ -204,7 +204,7 @@ async def delete_document(
     return {"message": f"'{doc.title}' başarıyla silindi", "document_id": document_id}
 
 
-async def _process_upload(
+def _process_upload(
     task_id: str,
     file_data: list,
     owner_id: int | None = None,
@@ -214,7 +214,7 @@ async def _process_upload(
     from backend.database.db_setup import SessionLocal
     db = SessionLocal()
     try:
-        result = await upload_files_background(
+        result =  upload_files_background(
             file_data,
             owner_id=owner_id,
             access_scope=access_scope,

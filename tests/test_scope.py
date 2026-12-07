@@ -3,6 +3,9 @@
 Saf kural tabanlı: LLM, Qdrant veya DB gerektirmez.
 Çalıştırma: python -m pytest tests/test_scope.py -v
 """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from backend.services.topic_router import (
     TopicRoute,
     classify_topics,
