@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import threading
 import time
-
+from langchain_core.embeddings import Embeddings
 from backend.logger import logger
 
 
@@ -70,7 +70,7 @@ def _on_error(e: Exception) -> None:
     raise e
 
 
-class GuardedEmbeddings:
+class GuardedEmbeddings(Embeddings):
 
     def __init__(self, inner):
         self._inner = inner
@@ -124,4 +124,6 @@ class GuardedEmbeddings:
             _on_error(e)
 
     def __getattr__(self, name):
+        if name == "_inner":
+            raise AttributeError(name)
         return getattr(self._inner, name)

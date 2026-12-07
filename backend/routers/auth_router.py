@@ -60,7 +60,6 @@ def send_reset_email(to_email: str, token: str) -> bool:
     resend_api_key = os.getenv("RESEND_API_KEY")
     from_email     = os.getenv("RESEND_FROM_EMAIL", "onboarding@resend.dev")
 
-    print(f"🔍 Resend Debug - API Key: {resend_api_key[:10] if resend_api_key else 'YOK'}...")
     print(f"🔍 Resend Debug - From: {from_email}")
 
     if resend_api_key:

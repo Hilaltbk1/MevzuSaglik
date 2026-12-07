@@ -123,6 +123,7 @@ def my_documents(
     docs = (
         db.query(DocumentModel)
         .filter_by(owner_id=current_user.id)
+        .filter(DocumentModel.status != "deleted")
         .order_by(DocumentModel.created_at.desc())
         .all()
     )

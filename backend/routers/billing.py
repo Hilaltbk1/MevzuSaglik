@@ -21,8 +21,6 @@ def create_checkout(plan: PlanType, db: Session = Depends(get_db), current_user=
     if not stripe.api_key:
         raise HTTPException(status_code=500, detail="Stripe yapilandirilmamis.")
     tenant_id = current_user.tenant_id
-    if current_user.tenant_id != tenant_id:
-        raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok.")
 
     if plan not in PLAN_PRICE_IDS:
         raise HTTPException(status_code=400, detail=f"Gecersiz plan: {plan}")

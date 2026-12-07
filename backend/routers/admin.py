@@ -43,13 +43,22 @@ def delete_tenant_data(
     db: Session = Depends(get_db),
     admin_user: UserModel = Depends(require_admin),
 ):
+    """Tenant'i pasiflestir: user'lar aktifligini kaybeder, veriler durur."""
+    tenant = db.query(TenantModel).filter_by(id=tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant bulunamadı")
+
     sessions = db.query(SessionModel).filter_by(tenant_id=tenant_id).all()
     for s in sessions:
         db.delete(s)
-    db.query(TenantModel).filter_by(id=tenant_id).delete()
-    db.commit()
-    return {"silindi": True, "tenant_id": tenant_id}
 
+    # Tenant'in tum user'larini pasiflestir - login zaten is_active kontrol ediyor
+    db.query(UserModel).filter_by(tenant_id=tenant_id).update(
+        {UserModel.is_active: False}
+    )
+    tenant.is_active = False
+    db.commit()
+    return {"pasiflestirildi": True, "tenant_id": tenant_id}
 
 # --- Belge listeleme ---
 @router.get("/documents")

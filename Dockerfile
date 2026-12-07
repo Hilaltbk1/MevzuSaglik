@@ -17,9 +17,6 @@ RUN pip install --no-cache-dir --upgrade pip
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Install langchain-core explicitly (in case of dependency issues)
-RUN pip install --no-cache-dir langchain-core>=0.1.0
-
 # Tüm proje dosyalarını kopyala
 COPY . .
 

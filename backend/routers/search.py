@@ -30,7 +30,7 @@ current_user=Depends(get_current_user),
     from backend.services.metrics import log_metric
     import time
 
-    tenant = db.query(TenantModel).filter_by(id=current_user.tenant_id).first()
+    tenant = db.query(TenantModel).filter_by(id=current_user.tenant_id, is_active=True).first()
     check_daily_quota(tenant, current_user.username, db)
 
     t0 = time.monotonic()
@@ -56,8 +56,12 @@ current_user=Depends(get_current_user),
             no_source=(not getattr(result, "sources", None)),
         )
         return result
+
     except HTTPException:
         raise
+    except EmbeddingCircuitOpenError:
+        raise HTTPException(status_code=503,
+                            detail="Sistem geçici olarak meşgul. Lütfen birkaç dakika sonra tekrar deneyin.")
     except Exception as e:
         logger.error(f"RAG hatası: {traceback.format_exc()}")
         log_metric(
@@ -66,8 +70,8 @@ current_user=Depends(get_current_user),
             latency_ms=int((time.monotonic() - t0) * 1000),
             error_kind=type(e).__name__,
         )
-    except EmbeddingCircuitOpenError:
-        raise HTTPException(status_code=503,detail="Sistem geçici olarak meşgul. Lütfen birkaç dakika sonra tekrar deneyin.")
+
+
     raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
 @router.post("/chat")
@@ -78,7 +82,7 @@ async def chat(
 ):
     from backend.services.Retrievers import retrieval_chain
     from backend.schemas.tenant_model import TenantModel
-    tenant = db.query(TenantModel).filter_by(id=current_user.tenant_id).first()
+    tenant = db.query(TenantModel).filter_by(id=current_user.tenant_id, is_active=True).first()
     check_daily_quota(tenant, current_user.username, db)
     user_input = request.message    
     if not user_input:
