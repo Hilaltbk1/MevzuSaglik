@@ -10,7 +10,6 @@ from datetime import date, datetime, timedelta
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 from sqlalchemy import func
 from sqlalchemy.orm import Session
-
 from backend.database import crud
 from backend.database.db_setup import get_db
 from backend.dependencies.auth import require_admin

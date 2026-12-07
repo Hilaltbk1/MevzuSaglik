@@ -51,8 +51,6 @@ def create_checkout(plan: PlanType, db: Session = Depends(get_db), current_user=
     except stripe.error.StripeError as e:
         raise HTTPException(status_code=502, detail=f"Stripe hatasi: {str(e)}")
 
-    # Planı hemen DB'ye yaz (webhook gecikmesine karşı)
-
 
     return {"checkout_url": session.url}
 
@@ -76,6 +74,33 @@ async def stripe_webhook(
         tenant = db.query(TenantModel).filter_by(id=int(meta["tenant_id"])).first()
         if tenant:
             tenant.plan = meta["plan"]
+            db.commit()
+
+    elif event["type"] == "customer.subscription.deleted":
+        # Iptal/abonelik sonu -> plani free'ye dusur
+        obj = event["data"]["object"]
+        meta = obj.get("metadata") or {}
+        tenant = None
+        if meta.get("tenant_id"):
+            tenant = db.query(TenantModel).filter_by(id=int(meta["tenant_id"])).first()
+        if tenant:
+            tenant.plan = "free"
+            db.commit()
+
+    elif event["type"] == "invoice.payment_failed":
+        # Basarisiz odeme -> subscription'i cekip metadata'dan tenant bul
+        inv = event["data"]["object"]
+        tenant = None
+        try:
+            if inv.get("subscription"):
+                sub = stripe.Subscription.retrieve(inv["subscription"])
+                meta = sub.get("metadata") or {}
+                if meta.get("tenant_id"):
+                    tenant = db.query(TenantModel).filter_by(id=int(meta["tenant_id"])).first()
+        except stripe.error.StripeError:
+            pass
+        if tenant:
+            tenant.plan = "free"
             db.commit()
 
     return {"ok": True}

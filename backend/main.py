@@ -112,10 +112,10 @@ def log_usage(user_id="Anonymous"):
 # Static files için birden fazla path deneyelim
 try:
     app.mount("/static", StaticFiles(directory="frontend"), name="static")
-except:
+except Exception:
     try:
         app.mount("/static", StaticFiles(directory="../frontend"), name="static")
-    except:
+    except Exception:
         print("Static files dizini bulunamadı")
 
 # Test endpoint'i - API key gerektirmez
@@ -153,7 +153,7 @@ def home():
                     html_content = f.read()
                     print(f"✓ Frontend dosyası bulundu: {path}")
                     break
-            except:
+            except Exception:
                 continue
         
         if html_content is None:

@@ -69,7 +69,7 @@ def ask_question(
     human_message = crud.create_message(db, s_id, request.query, "human")
 
     # AI Yanıtı — user_id ile erişim filtresi geçir
-    current_chain = get_chain(tenant_id)
+    current_chain = get_chain()
     try:
         t0 = time.perf_counter()
         response = current_chain.full_chain.invoke({

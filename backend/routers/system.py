@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-
+from backend.config.configuration import settings
 from backend.database.db_setup import get_db
 from backend.dependencies.auth import require_admin
 from backend.schemas import LogModel
@@ -22,7 +22,7 @@ def system_status(
     since = datetime.utcnow() - timedelta(days=1)
     return {
         "index_version":   os.getenv("QDRANT_COLLECTION", "mevzu_saglik_docs"),
-        "llm_model":       os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+        "llm_model":       settings.LLM_MODEL_NAME or "gemini-2.5-flash",
         "embedding_model": "gemini-embedding-001",
         "last_24h": {
             "api_errors":     db.query(LogModel).filter(
