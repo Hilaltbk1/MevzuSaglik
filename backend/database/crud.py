@@ -136,14 +136,14 @@ def upload_files_background(
     logger.info(f"upload_files_background başladı: {len(file_data)} dosya")
 
     try:
-        embedding = GoogleGenerativeAIEmbeddings(
+        from backend.services.embedding_guard import GuardedEmbeddings
+        embedding = GuardedEmbeddings(GoogleGenerativeAIEmbeddings(
             model="models/gemini-embedding-001",
             output_dimensionality=3072,
-        )
+        ))
     except Exception as e:
         logger.error(f"Embedding oluşturma hatası: {e}")
         raise HTTPException(status_code=500, detail=f"Embedding API hatası: {str(e)}")
-
     try:
         client         = _get_qdrant_client()
         existing_files = _get_existing_files(client)

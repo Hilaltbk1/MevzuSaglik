@@ -71,7 +71,8 @@ def _create_chain_instance():
         model=settings.LLM_MODEL_NAME or "gemini-2.5-flash",
         google_api_key=settings.GOOGLE_API_KEY,
         temperature=0,
-        max_output_tokens=768,  # uzun yanıtları kes — süre tavanı
+        thinking_budget=0,  # reasoning model: dusunme tokenlari cevap butcesini yutmasin
+        max_output_tokens=2048,  # thinking kapali, cevaba tam butce; mevzuat cevaplari uzun olabilir
         max_retries=1,  # kota hatasında dakikalarca asılı kalmasın
         timeout=45,  # 45 sn'de cevap yoksa isteği bırak
     )
