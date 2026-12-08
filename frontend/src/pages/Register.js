@@ -41,13 +41,12 @@ export function Register() {
       });
 
       // Kayit basarili -> otomatik giris (anahtarlar AuthContext tarafinda yazilir)
-      const result = await login(formData.username, formData.password);
+            const result = await login(formData.username, formData.password);
 
       if (result.success) {
         toast.success("Kayıt tamamlandı! Yönlendiriliyorsunuz...");
-        setTimeout(() => navigate("/chat"), 500);
-      } else {
-        toast.error(result.error || "Kayıt sonrası giriş başarısız");
+        const role = result.data?.role;
+        setTimeout(() => navigate(role === "admin" ? "/admin" : "/chat"), 500);
       }
     } catch (error) {
       toast.error(error.response?.data?.detail || "Kayıt başarısız oldu");

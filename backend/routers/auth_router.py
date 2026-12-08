@@ -197,6 +197,7 @@ async def login_user(request: Request, db: Session = Depends(get_db)):
     return {
         "message":      "Giriş başarılı",
         "user_name":    user.username,
+        "role": getattr(user.role, "value", str(user.role)),
         "session_uuid": new_session.session_uuid,
         "tenant_id":    user.tenant_id,
         "api_key":      tenant.api_key if tenant else "",

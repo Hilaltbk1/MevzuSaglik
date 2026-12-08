@@ -20,6 +20,7 @@ from backend.schemas.log_model import LogModel
 from backend.schemas.tenant_model import PlanType, TenantModel
 from backend.schemas.user_model import UserModel
 from backend.schemas.metric_model import MetricEventModel
+
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
@@ -467,11 +468,14 @@ admin_user: UserModel = Depends(require_admin),
 
         db.query(MetricEventModel)
 
+
+
         .filter(MetricEventModel.created_at >= since)
 
         .all()
 
     )
+
 
     total = len(rows)
 
@@ -505,6 +509,33 @@ admin_user: UserModel = Depends(require_admin),
         if r.no_source:
             no_source_count += 1
 
+    user_avg = (
+
+        db.query(
+
+            MetricEventModel.user_id,
+
+            func.count(MetricEventModel.id).label("question_count"),
+
+            func.avg(MetricEventModel.latency_ms).label("avg_latency_ms"),
+
+            func.max(MetricEventModel.latency_ms).label("max_latency_ms"),
+
+        )
+
+        .filter(
+
+            MetricEventModel.event_type == "chat_latency",
+
+            MetricEventModel.latency_ms != None,
+
+        )
+
+        .group_by(MetricEventModel.user_id)
+
+        .all()
+
+    )
     return {
 
         "days": days,
@@ -520,5 +551,23 @@ admin_user: UserModel = Depends(require_admin),
         "by_event_type": dict(by_event),
 
         "by_error_kind": dict(by_error),
+
+        "user_averages": [
+
+            {
+
+                "user_id": r.user_id,
+
+                "question_count": r.question_count,
+
+                "avg_latency_s": round((r.avg_latency_ms or 0) / 1000, 1),
+
+                "max_latency_s": round((r.max_latency_ms or 0) / 1000, 1),
+
+            }
+
+            for r in user_avg
+
+        ],
 
     }

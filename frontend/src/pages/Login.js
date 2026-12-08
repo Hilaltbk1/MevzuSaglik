@@ -28,16 +28,19 @@ export function Login() {
     setIsLoading(true);
 
     try {
+
       const result = await login(formData.username, formData.password);
 
       if (result.success) {
         toast.success("Giriş başarılı! Yönlendiriliyorsunuz...");
+        const role = result.data?.role;
         setTimeout(() => {
-          navigate("/chat");
+          navigate(role === "admin" ? "/admin" : "/chat");
         }, 500);
       } else {
         toast.error(result.error || "Giriş başarısız");
       }
+
     } catch (error) {
       toast.error("Bir hata oluştu. Lütfen tekrar deneyin.");
     } finally {

@@ -1,5 +1,6 @@
 from __future__ import annotations
 import traceback
+from datetime import time
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -86,7 +87,8 @@ def chat(
     from backend.schemas.message_model import MessageModel
     from backend.database import crud
     from backend.services.metrics import log_metric
-
+    import time
+    start = time.time()
     tenant = db.query(TenantModel).filter_by(id=current_user.tenant_id, is_active=True).first()
     check_daily_quota(tenant, current_user.username, db)
     user_input = request.message
@@ -99,6 +101,7 @@ def chat(
     ).first()
     if not session:
         raise HTTPException(status_code=404, detail="Oturum bulunamadı")
+
 
     log_metric(user_id=current_user.id, tenant_id=current_user.tenant_id, event_type="chat")
     try:
@@ -121,8 +124,21 @@ def chat(
         # Kalici kayit: kullanici mesaji + cevap
         crud.create_message(db, session.id, user_input, "human")
         crud.create_message(db, session.id, answer, "ai")
+        log_metric(
+            user_id=current_user.id,
+            tenant_id=current_user.tenant_id,
+            event_type="chat_latency",
+            success=True,
+            latency_ms=int((time.time() - start) * 1000),
+        )
         db.commit()
-
+        log_metric(
+            user_id=current_user.id,
+            tenant_id=current_user.tenant_id,
+            event_type="chat_latency",
+            success=True,
+            latency_ms=int((time.time() - start) * 1000),
+        )
         return {"response": answer}
     except HTTPException:
         raise

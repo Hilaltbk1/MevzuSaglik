@@ -144,7 +144,7 @@ def home():
     backend_url = os.getenv("BACKEND_URL", "").strip()  # boşsa frontend kendi origin'ini kullanır
     try:
         # Hugging Face'de frontend dosyası nerede?
-        frontend_paths = ["frontend/index.html", "../frontend/index.html", "/app/frontend/index.html"]
+        frontend_paths = ["frontend/index.html", "frontend/public/index.html", "../frontend/index.html", "../frontend/public/index.html", "/app/frontend/index.html", "/app/frontend/public/index.html"]
         html_content = None
         
         for path in frontend_paths:
