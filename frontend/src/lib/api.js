@@ -6,7 +6,7 @@ const API_URL = process.env.REACT_APP_API_URL || "http://localhost:8000";
 // Axios instance
 const api = axios.create({
   baseURL: API_URL,
-  timeout: 120000, // 120 saniye timeout (chat için uzun olabilir)
+  timeout: 240000, // 120 saniye timeout (chat için uzun olabilir)
   headers: {
     "Content-Type": "application/json",
   },
@@ -58,6 +58,10 @@ export const authAPI = {
     });
     return response.data;
   },
+  register: async (userData) => {
+  const res = await api.post("/auth/register", userData);
+  return res.data;
+},
 
   // Logout
   logout: async () => {

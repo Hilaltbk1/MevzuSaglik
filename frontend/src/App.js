@@ -16,6 +16,7 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { Landing } from "@/pages/Landing";
 import { Login } from "@/pages/Login";
 import { Chat } from "@/pages/Chat";
+import { Register } from "@/pages/Register";
 
 // Protected Route Component
 function ProtectedRoute({ children }) {
@@ -59,6 +60,7 @@ function AppRoutes() {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
         <Route
           path="/chat"
           element={

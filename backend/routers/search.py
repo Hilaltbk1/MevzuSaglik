@@ -82,24 +82,50 @@ def chat(
 ):
     from backend.services.Retrievers import retrieval_chain
     from backend.schemas.tenant_model import TenantModel
+    from backend.schemas.session_model import SessionModel
+    from backend.schemas.message_model import MessageModel
+    from backend.database import crud
+    from backend.services.metrics import log_metric
+
     tenant = db.query(TenantModel).filter_by(id=current_user.tenant_id, is_active=True).first()
     check_daily_quota(tenant, current_user.username, db)
-    user_input = request.message    
+    user_input = request.message
     if not user_input:
         raise HTTPException(status_code=400, detail="Mesaj gerekli")
 
-    from backend.services.metrics import log_metric
+    # Oturumu bul (frontend'in gonderdigi uuid ile)
+    session = db.query(SessionModel).filter_by(
+        session_uuid=request.session_uuid
+    ).first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Oturum bulunamadı")
 
     log_metric(user_id=current_user.id, tenant_id=current_user.tenant_id, event_type="chat")
     try:
+        # Onceki mesajlardan sohbet gecmisi kur
+        past = crud.read_messages_by_session(db, session.id)
+        chat_history = []
+        for m in past[-10:]:  # son 10 mesaj yeter
+            cls = "human" if m.sender_type == "human" else "ai"
+            chat_history.append((cls, m.content))
+
         container = retrieval_chain()
-        response  = container.full_chain.invoke({
+        response = container.full_chain.invoke({
             "input":           user_input,
-            "chat_history":    [],
-            "current_user_id": current_user.id,
+            "chat_history":    chat_history,
             "current_user_id": current_user.id,
         })
-        return {"response": response["answer"]}
+
+        answer = response["answer"]
+
+        # Kalici kayit: kullanici mesaji + cevap
+        crud.create_message(db, session.id, user_input, "human")
+        crud.create_message(db, session.id, answer, "ai")
+        db.commit()
+
+        return {"response": answer}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Chat hatası: {traceback.format_exc()}")
         raise HTTPException(status_code=500, detail=f"Sunucu hatası: {str(e)}")

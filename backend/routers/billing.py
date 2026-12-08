@@ -77,7 +77,7 @@ async def stripe_webhook(
             db.commit()
 
     elif event["type"] == "customer.subscription.deleted":
-        # Iptal/abonelik sonu -> plani free'ye dusur
+        # Abonelik iptali -> plani free'ye dusur
         obj = event["data"]["object"]
         meta = obj.get("metadata") or {}
         tenant = None
@@ -88,7 +88,7 @@ async def stripe_webhook(
             db.commit()
 
     elif event["type"] == "invoice.payment_failed":
-        # Basarisiz odeme -> subscription'i cekip metadata'dan tenant bul
+        # Basarisiz odeme -> subscription metadata'sindan tenant bul
         inv = event["data"]["object"]
         tenant = None
         try:
@@ -97,7 +97,7 @@ async def stripe_webhook(
                 meta = sub.get("metadata") or {}
                 if meta.get("tenant_id"):
                     tenant = db.query(TenantModel).filter_by(id=int(meta["tenant_id"])).first()
-        except stripe.error.StripeError:
+        except Exception:
             pass
         if tenant:
             tenant.plan = "free"

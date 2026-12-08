@@ -5,7 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, Lock, User } from "lucide-react";
 import { LogoMark } from "@/components/landing/Logo";
-
+import { Link } from "react-router-dom";
 const EASE = [0.16, 1, 0.3, 1];
 
 export function Login() {
@@ -194,14 +194,9 @@ export function Login() {
             <div className="mt-6 border-t border-[var(--hairline)] pt-6 text-center">
               <p className="text-sm text-[#4C4C54]">
                 Hesabınız yok mu?{" "}
-                <a
-                  href="https://mevzusaglik.com.tr"
-                  className="font-semibold text-[var(--burgundy)] transition-colors hover:text-[var(--burgundy-deep)]"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <Link to="/register"className="font-semibold text-[var(--burgundy)]
+                transition-colors hover:text-[var(--burgundy-deep)]">Kayıt olun</Link>
                   Kayıt olun
-                </a>
               </p>
             </div>
           </motion.div>
