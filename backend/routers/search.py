@@ -64,6 +64,8 @@ current_user=Depends(get_current_user),
         raise HTTPException(status_code=503,
                             detail="Sistem geçici olarak meşgul. Lütfen birkaç dakika sonra tekrar deneyin.")
     except Exception as e:
+        if "RESOURCE_EXHAUSTED" in str(e):
+            raise _kota_hatasi(e)
         logger.error(f"RAG hatası: {traceback.format_exc()}")
         log_metric(
             user_id=current_user.id, tenant_id=current_user.tenant_id,
@@ -87,6 +89,8 @@ def chat(
     from backend.schemas.message_model import MessageModel
     from backend.database import crud
     from backend.services.metrics import log_metric
+    from google.api_core.exceptions import ResourceExhausted
+    from fastapi import HTTPException  # büyük ihtimalle zaten var
     import time
     start = time.time()
     tenant = db.query(TenantModel).filter_by(id=current_user.tenant_id, is_active=True).first()
@@ -143,5 +147,13 @@ def chat(
     except HTTPException:
         raise
     except Exception as e:
+        if "RESOURCE_EXHAUSTED" in str(e):
+            raise _kota_hatasi(e)
         logger.error(f"Chat hatası: {traceback.format_exc()}")
         raise HTTPException(status_code=500, detail=f"Sunucu hatası: {str(e)}")
+
+def _kota_hatasi(e: Exception) -> HTTPException:
+    return HTTPException(
+        status_code=429,
+        detail="Kota sınırına ulaşıldı. Lütfen 1 dakika bekleyip tekrar deneyin.",
+    )
