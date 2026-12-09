@@ -5,6 +5,8 @@ import os
 # .env dosyasını yükle (root dizindeki .env'yi bul)
 from dotenv import load_dotenv
 from backend.schemas.metric_model import MetricEventModel  # noqa: F401
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import Request, HTTPException
 # Ana dizindeki .env dosyasını bul
 root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 env_path = os.path.join(root_dir, ".env")
@@ -110,13 +112,16 @@ def log_usage(user_id="Anonymous"):
 
 
 # Static files için birden fazla path deneyelim
-try:
-    app.mount("/static", StaticFiles(directory="frontend"), name="static")
-except Exception:
+# Static files (React build) - birden fazla path dene
+for static_path in ["frontend/build/static", "../frontend/build/static", "/app/frontend/build/static"]:
     try:
-        app.mount("/static", StaticFiles(directory="../frontend"), name="static")
+        app.mount("/static", StaticFiles(directory=static_path), name="static")
+        print(f"✓ Static mount: {static_path}")
+        break
     except Exception:
-        print("Static files dizini bulunamadı")
+        continue
+else:
+    print("Static files dizini bulunamadı")
 
 # Test endpoint'i - API key gerektirmez
 @app.get("/test")
@@ -138,41 +143,36 @@ def test_endpoint():
 #         "tenant": tenant.name if hasattr(tenant, 'name') else "Tenant bilgisi"
 #     }
 
-@app.get("/")
-def home():
-    api_key    = os.getenv("TENANT_API_KEY", "").strip()
-    backend_url = os.getenv("BACKEND_URL", "").strip()  # boşsa frontend kendi origin'ini kullanır
-    try:
-        # Hugging Face'de frontend dosyası nerede?
-        frontend_paths = ["frontend/index.html", "frontend/public/index.html", "../frontend/index.html", "../frontend/public/index.html", "/app/frontend/index.html", "/app/frontend/public/index.html"]
-        html_content = None
-        
-        for path in frontend_paths:
-            try:
-                with open(path, "r", encoding="utf-8") as f:
-                    html_content = f.read()
-                    print(f"✓ Frontend dosyası bulundu: {path}")
-                    break
-            except Exception:
-                continue
-        
-        if html_content is None:
-            print("✗ Frontend dosyası bulunamadı!")
-            return FileResponse("index.html")  # Fallback
-        
-# OLMASI GEREKEN — sadece backend URL enjekte et, API key'i kaldır
-        inject = (
-            f'<script>'
-            + (f'window.__BACKEND_URL__ = "{backend_url}";' if backend_url else '')
-            + f'</script>'
-)
-        html_content = html_content.replace("<head>", "<head>\n" + inject, 1)
+@app.get("/{full_path:path}")
+def catch_all(full_path: str):
+    # API yollarını asla yakalama (router'lar onları halleder)
+    if full_path.startswith(("api/", "docs", "openapi", "redoc", "static/", "test")):
+        raise HTTPException(status_code=404, detail="Not found")
 
-        from fastapi.responses import HTMLResponse
-        return HTMLResponse(content=html_content)
-    except Exception as e:
-        print(f"HTML inject hatası: {e}")
-        return FileResponse("index.html")
+    # Önce dosyanın kendisi var mi (build asset'leri, favicon vs.)
+    candidate = os.path.join("frontend", "build", full_path)
+    if os.path.isfile(candidate):
+        return FileResponse(candidate)
+
+    # Yoksa React'e ver (SPA - ic router'lar React tarafinda cozulur)
+    try:
+        with open("frontend/build/index.html", "r", encoding="utf-8") as f:
+            html_content = f.read()
+    except Exception:
+        try:
+            with open("../frontend/build/index.html", "r", encoding="utf-8") as f:
+                html_content = f.read()
+        except Exception:
+            return FileResponse("index.html")
+
+    backend_url = os.getenv("BACKEND_URL", "").strip()
+    inject = (
+        f'<script>'
+        + (f'window.__BACKEND_URL__ = "{backend_url}";' if backend_url else '')
+        + f'</script>'
+    )
+    html_content = html_content.replace("<head>", "<head>\n" + inject, 1)
+    return HTMLResponse(content=html_content)
 
 # ASGI uygulamasını export et
 __all__ = ["app"]
