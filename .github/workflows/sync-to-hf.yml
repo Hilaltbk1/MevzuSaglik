@@ -3,23 +3,34 @@ name: Sync to Hugging Face Space
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
   sync:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: GitHub reposunu çek
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
       - name: HF'e taze history ile push
         run: |
+          git lfs install
+
+          git lfs track "*.png" "*.jpg" "*.jpeg" "*.gif" "*.webp" "*.ico" "*.ttf" "*.woff" "*.woff2"
+
+          git add .gitattributes
+          git add -A
+
           git config user.name "github-actions"
           git config user.email "actions@github.com"
 
           git checkout --orphan hf-sync
+
           git add -A
           git commit -m "sync: GitHub main to HF Space"
 
