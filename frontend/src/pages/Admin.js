@@ -226,6 +226,14 @@ function Admin() {
                       Admin yap
                     </button>
                   )}
+                  {u.role === "admin" && (
+                  <button
+                    onClick={() => updateUser(u.id, { role: "user" })}
+                    className="rounded-lg border border-amber-200 px-3 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-50"
+                  >
+                    User yap
+                  </button>
+                )}
                   {u.plan !== "pro" && (
                     <button onClick={() => updateUser(u.id, { plan: "pro" })}
                       className="rounded-lg border border-[var(--hairline)] px-3 py-1.5 text-xs font-semibold hover:bg-gray-50">

@@ -6,7 +6,7 @@ import secrets
 import uuid as uuid_mod
 from collections import Counter
 from datetime import date, datetime, timedelta
-
+from fastapi import Body  # varsa mevcut fastapi import satırına ekle
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -289,8 +289,8 @@ def list_users(
 @router.patch("/users/{user_id}")
 def update_user(
     user_id: int,
-    role: str | None = None,
-    is_active: bool | None = None,
+    role: str | None = Body(None),
+    is_active: bool | None = Body(None),
     db: Session = Depends(get_db),
     admin_user: UserModel = Depends(require_admin),
 ):

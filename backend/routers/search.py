@@ -5,7 +5,7 @@ from datetime import time
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-
+from google.api_core.exceptions import ResourceExhausted
 from backend.database.db_setup import get_db
 from backend.dependencies.auth import get_current_user
 from backend.dependencies.quota import check_daily_quota
@@ -63,8 +63,13 @@ current_user=Depends(get_current_user),
     except EmbeddingCircuitOpenError:
         raise HTTPException(status_code=503,
                             detail="Sistem geçici olarak meşgul. Lütfen birkaç dakika sonra tekrar deneyin.")
+    except ResourceExhausted as e:
+
+        raise _kota_hatasi(e)
+
     except Exception as e:
-        if "RESOURCE_EXHAUSTED" in str(e):
+
+        if "RESOURCE_EXHAUSTED" in str(e) or "exceeded your current quota" in str(e):
             raise _kota_hatasi(e)
         logger.error(f"RAG hatası: {traceback.format_exc()}")
         log_metric(
@@ -146,8 +151,14 @@ def chat(
         return {"response": answer}
     except HTTPException:
         raise
+    except ResourceExhausted as e:
+
+        raise _kota_hatasi(e)
+
     except Exception as e:
-        if "RESOURCE_EXHAUSTED" in str(e):
+
+        if "RESOURCE_EXHAUSTED" in str(e) or "exceeded your current quota" in str(e):
+
             raise _kota_hatasi(e)
         logger.error(f"Chat hatası: {traceback.format_exc()}")
         raise HTTPException(status_code=500, detail=f"Sunucu hatası: {str(e)}")

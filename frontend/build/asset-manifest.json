@@ -1,7 +1,7 @@
 {
   "files": {
-    "main.css": "./static/css/main.08200b97.css",
-    "main.js": "./static/js/main.c1aa9ff9.js",
+    "main.css": "./static/css/main.7cabd698.css",
+    "main.js": "./static/js/main.06abccde.js",
     "static/media/cormorant-garamond-latin-500-normal.woff": "./static/media/cormorant-garamond-latin-500-normal.386b16016e3443b93cb5.woff",
     "static/media/cormorant-garamond-latin-600-normal.woff": "./static/media/cormorant-garamond-latin-600-normal.53d922b52431a18a848c.woff",
     "static/media/schibsted-grotesk-latin-600-normal.woff": "./static/media/schibsted-grotesk-latin-600-normal.a41874ed999b37959615.woff",
@@ -73,11 +73,11 @@
     "static/media/jetbrains-mono-cyrillic-ext-500-normal.woff": "./static/media/jetbrains-mono-cyrillic-ext-500-normal.7d1c47b77c64589c778c.woff",
     "static/media/jetbrains-mono-cyrillic-ext-500-normal.woff2": "./static/media/jetbrains-mono-cyrillic-ext-500-normal.12b2790f450a0135a4cd.woff2",
     "static/media/jetbrains-mono-cyrillic-ext-400-normal.woff2": "./static/media/jetbrains-mono-cyrillic-ext-400-normal.7347c7bfed47f1ef0b25.woff2",
-    "main.08200b97.css.map": "./static/css/main.08200b97.css.map",
-    "main.c1aa9ff9.js.map": "./static/js/main.c1aa9ff9.js.map"
+    "main.7cabd698.css.map": "./static/css/main.7cabd698.css.map",
+    "main.06abccde.js.map": "./static/js/main.06abccde.js.map"
   },
   "entrypoints": [
-    "static/css/main.08200b97.css",
-    "static/js/main.c1aa9ff9.js"
+    "static/css/main.7cabd698.css",
+    "static/js/main.06abccde.js"
   ]
 }
