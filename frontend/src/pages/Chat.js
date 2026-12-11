@@ -2,16 +2,14 @@ import React, { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { 
-  LogOut, 
-  MessageSquare, 
-  Plus, 
-  Send, 
-  Upload, 
+import {
+  LogOut,
+  MessageSquare,
+  Plus,
+  Send,
+  Upload,
   Loader2,
-  Clock,
-  User,
-  AlertCircle
+  Clock
 } from "lucide-react";
 import { toast } from "sonner";
 import { sessionAPI, chatAPI, documentAPI } from "@/lib/api";

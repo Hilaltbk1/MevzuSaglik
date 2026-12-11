@@ -120,6 +120,7 @@ export function Login() {
                   id="username"
                   name="username"
                   type="text"
+                  autoComplete="username"
                   placeholder="Kullanıcı adınızı girin"
                   value={formData.username}
                   onChange={handleChange}
@@ -142,6 +143,7 @@ export function Login() {
                   id="password"
                   name="password"
                   type="password"
+                  autoComplete="current-password"
                   placeholder="Parolanızı girin"
                   value={formData.password}
                   onChange={handleChange}

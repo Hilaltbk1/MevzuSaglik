@@ -11,6 +11,8 @@ function Admin() {
   const [documents, setDocuments] = useState([]);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [reindexDoc, setReindexDoc] = useState(null);
+  const [reindexFiles, setReindexFiles] = useState(null);
 
   const loadMetrics = async () => {
     try {
@@ -49,12 +51,27 @@ function Admin() {
     }
   };
 
-  const reindexDocument = async (id) => {
+  const handleReindexSubmit = async () => {
+    if (!reindexFiles || reindexFiles.length === 0) {
+      toast.error("Yeniden indeksleme icin dosya secin");
+      return;
+    }
+    const fd = new FormData();
+    for (const f of reindexFiles) {
+      fd.append("files", f);
+    }
     try {
-      await api.post(`/admin/documents/${id}/reindex`);
-      toast.success("Yeniden indeksleme başlatıldı");
+      const res = await api.post(
+        `/admin/documents/$setReindexDoc(d)/reindex`,
+        fd,
+        { headers: { "Content-Type": "multipart/form-data" } }
+      );
+      toast.success(res.data?.message || "Yeniden indeksleme basladi");
+      setReindexDoc(null);
+      setReindexFiles(null);
+      loadDocuments();
     } catch (err) {
-      toast.error("Yeniden indeksleme başarısız");
+      toast.error("Yeniden indeksleme basarisiz");
     }
   };
 
@@ -246,6 +263,46 @@ function Admin() {
           </div>
         )}
       </div>
+      {reindexDoc && (
+  <div
+    className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+    onClick={() => setReindexDoc(null)}
+  >
+    <div
+      className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <h3 className="mb-2 font-display text-lg text-[var(--ink)]">
+        Yeniden indeksle
+      </h3>
+      <p className="mb-4 text-sm text-[#6C6C74]">
+        {reindexDoc.title || reindexDoc.filename || "Bu belge"} icin eski
+        vektorler silinecek, sectigin dosya yeniden islenecek.
+      </p>
+      <input
+        type="file"
+        multiple
+        accept=".pdf,.doc,.docx,.txt"
+        onChange={(e) => setReindexFiles(e.target.files)}
+        className="mb-4 block w-full text-sm"
+      />
+      <div className="flex justify-end gap-2">
+        <button
+          onClick={() => setReindexDoc(null)}
+          className="rounded-lg border border-[var(--hairline)] px-4 py-2 text-sm font-semibold"
+        >
+          Iptal
+        </button>
+        <button
+          onClick={handleReindexSubmit}
+          className="rounded-lg bg-[var(--burgundy)] px-4 py-2 text-sm font-semibold text-white"
+        >
+          Baslat
+        </button>
+      </div>
+    </div>
+  </div>
+)}
     </div>
   );
 }
