@@ -21,6 +21,22 @@ from backend.services.chunking11 import assemble_parent, source_label
 from backend.services.text_utils import tokenize
 from backend.services.topic_router import classify_topics, should_apply_topic_filter
 
+
+def rewrite_atla(soru: str, chat_history) -> bool:
+    """Net, kendi kendine yeterli sorularda rewrite LLM çağrısını atlar."""
+    if chat_history:  # geçmiş varsa soru bağlama bağlı olabilir, atlama
+        return False
+    s = (soru or "").strip()
+    if len(s) < 10 or len(s) > 80:  # çok kısa/çok uzun sorular rewrite edilmeli
+        return False
+    # devam sorusu ipuçlari - bunlar varsa rewrite gerekli
+    ipuclari = ["bunun", "bununla", "bunu", "ondan", "onu", "peki", "devam",
+                "detay", "orada", "o hastan", "ayni", "diger"]
+    low = " " + s.lower() + " "
+    for ip in ipuclari:
+        if ip in low:
+            return False
+    return True  # net soru - rewrite'siz gec
 load_dotenv()
 settings = Settings()
 
@@ -447,13 +463,18 @@ def _create_chain_instance():
             current_user_id: Optional[int] = inputs.get("current_user_id", None)
 
             # ── Query Decomposition / Multi-Query ──────────────────────────
-            if self._needs_decomposition(question):
+            # ── Query Decomposition / Multi-Query ──────────────────────────
+            if rewrite_atla(question, chat_history):
+                queries = [question]
+                logger.info("⚡ Rewrite atlandi (soru net) - 1 LLM cagrisi tasarruf")
+            elif self._needs_decomposition(question):
                 sub_questions = self._decompose_question(question, chat_history)
                 logger.info(f"🔀 Decomposition: {len(sub_questions)} alt soru → {sub_questions}")
                 queries = list(dict.fromkeys(sub_questions))
             else:
                 queries = self._prepare_queries(question, chat_history, n=2)
             if not queries:
+
                 queries = [question]
             logger.info(f"🔍 {len(queries)} sorgu: {queries}")
 
