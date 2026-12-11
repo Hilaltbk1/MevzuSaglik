@@ -1,8 +1,10 @@
 from __future__ import annotations
+import json
 import traceback
 from datetime import time
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from google.api_core.exceptions import ResourceExhausted
@@ -15,11 +17,9 @@ from backend.services.session import ask_question
 from backend.services.embedding_guard import EmbeddingCircuitOpenError
 router = APIRouter(prefix="/search", tags=["Soru Sorma İşlemleri"])
 
-
 class ChatRequest(BaseModel):
     message: str
     session_uuid: str
-
 
 @router.post("/ask", response_model=QueryResponse)
 def create_query(
@@ -79,7 +79,6 @@ current_user=Depends(get_current_user),
             error_kind=type(e).__name__,
         )
 
-
     raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
 @router.post("/chat")
@@ -111,7 +110,6 @@ def chat(
     if not session:
         raise HTTPException(status_code=404, detail="Oturum bulunamadı")
 
-
     log_metric(user_id=current_user.id, tenant_id=current_user.tenant_id, event_type="chat")
     try:
         # Onceki mesajlardan sohbet gecmisi kur
@@ -141,13 +139,6 @@ def chat(
             latency_ms=int((time.time() - start) * 1000),
         )
         db.commit()
-        log_metric(
-            user_id=current_user.id,
-            tenant_id=current_user.tenant_id,
-            event_type="chat_latency",
-            success=True,
-            latency_ms=int((time.time() - start) * 1000),
-        )
         return {"response": answer}
     except HTTPException:
         raise
@@ -162,6 +153,85 @@ def chat(
             raise _kota_hatasi(e)
         logger.error(f"Chat hatası: {traceback.format_exc()}")
         raise HTTPException(status_code=500, detail=f"Sunucu hatası: {str(e)}")
+
+@router.post("/chat/stream")
+def chat_stream(
+    request: ChatRequest,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """Cevabi NDJSON olarak parca parca dondurur.
+    Her satir bir JSON: {"type":"chunk","text":...} | {"type":"done"} | {"type":"error","detail":...}
+    Kota kontrolu stream baslamadan once yapilir -> 429 duzgun HTTP hatasi olarak doner.
+    """
+    from backend.services.Retrievers import retrieval_chain
+    from backend.schemas.tenant_model import TenantModel
+    from backend.schemas.session_model import SessionModel
+    from backend.database import crud
+    from backend.services.metrics import log_metric
+    import time
+
+    start = time.time()
+    tenant = db.query(TenantModel).filter_by(id=current_user.tenant_id, is_active=True).first()
+    check_daily_quota(tenant, current_user.username, db)
+    user_input = request.message
+    if not user_input:
+        raise HTTPException(status_code=400, detail="Mesaj gerekli")
+
+    session = db.query(SessionModel).filter_by(session_uuid=request.session_uuid).first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Oturum bulunamadı")
+
+    # Onceki mesajlardan sohbet gecmisi kur
+    past = crud.read_messages_by_session(db, session.id)
+    chat_history = []
+    for m in past[-10:]:
+        cls = "human" if m.sender_type == "human" else "ai"
+        chat_history.append((cls, m.content))
+
+    log_metric(user_id=current_user.id, tenant_id=current_user.tenant_id, event_type="chat")
+
+    def event_gen():
+        full_answer = []
+        try:
+            container = retrieval_chain()
+            for piece in container.full_chain.stream({
+                "input":           user_input,
+                "chat_history":    chat_history,
+                "current_user_id": current_user.id,
+            }):
+                full_answer.append(piece)
+                yield json.dumps({"type": "chunk", "text": piece}, ensure_ascii=False) + "\n"
+
+            answer = "".join(full_answer)
+
+            # Kalici kayit: kullanici mesaji + cevap
+            crud.create_message(db, session.id, user_input, "human")
+            crud.create_message(db, session.id, answer, "ai")
+            log_metric(
+                user_id=current_user.id,
+                tenant_id=current_user.tenant_id,
+                event_type="chat_latency",
+                success=True,
+                latency_ms=int((time.time() - start) * 1000),
+            )
+            db.commit()
+            yield json.dumps({"type": "done"}) + "\n"
+        except ResourceExhausted:
+            logger.warning("⚠️ Kota hatasi stream sirasinda")
+            yield json.dumps({"type": "error", "detail": "kota"}, ensure_ascii=False) + "\n"
+        except Exception:
+            logger.error(f"Stream hatası: {traceback.format_exc()}")
+            yield json.dumps({"type": "error", "detail": "sunucu"}, ensure_ascii=False) + "\n"
+
+    return StreamingResponse(
+        event_gen(),
+        media_type="application/x-ndjson",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 def _kota_hatasi(e: Exception) -> HTTPException:
     return HTTPException(

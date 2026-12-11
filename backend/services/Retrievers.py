@@ -21,7 +21,6 @@ from backend.services.chunking11 import assemble_parent, source_label
 from backend.services.text_utils import tokenize
 from backend.services.topic_router import classify_topics, should_apply_topic_filter
 
-
 def rewrite_atla(soru: str, chat_history) -> bool:
     """Net, kendi kendine yeterli sorularda rewrite LLM çağrısını atlar."""
     if chat_history:  # geçmiş varsa soru bağlama bağlı olabilir, atlama
@@ -47,10 +46,8 @@ _chain_lock = threading.Lock()
 # Satır başındaki "1.", "2)", "-", "•" gibi numaralandırmaları temizlemek için
 _NUM_PREFIX = re.compile(r"^\s*(?:\d+\s*[.)]|[-•*])\s*")
 
-
 def _clean_line(line: str) -> str:
     return _NUM_PREFIX.sub("", line).strip()
-
 
 def retrieval_chain():
     """
@@ -69,14 +66,12 @@ def retrieval_chain():
         _chain_instance = _create_chain_instance()
         return _chain_instance
 
-
 def invalidate_chain():
     """Yeni doküman yüklendiğinde veya silindiğinde RAG zincirini sıfırlar."""
     global _chain_instance
     with _chain_lock:
         _chain_instance = None
     logger.info("🔄 RAG zinciri sıfırlandı (bir sonraki sorguda güncel verilerle yüklenecek).")
-
 
 def _create_chain_instance():
     from backend.services.Vector_store import initialize_vector_store
@@ -458,7 +453,8 @@ def _create_chain_instance():
                 logger.warning(f"⚠️ Decomposition hatası, orijinal soru kullanılacak: {e}")
                 return [question]
 
-        def invoke(self, inputs: Dict[str, Any]) -> Dict[str, Any]:
+        def _hazirla(self, inputs: Dict[str, Any]):
+            """invoke ve stream'in ortak hatti: sorgu hazirla, getir, rerank, context kur."""
             question: str = inputs.get("input", "")
             chat_history: List[Any] = inputs.get("chat_history", [])
             current_user_id: Optional[int] = inputs.get("current_user_id", None)
@@ -592,6 +588,10 @@ def _create_chain_instance():
 
             context_text = "\n\n".join(formatted_docs)
             qa_prompt_filled = self.qa_prompt.format(input=question, context=context_text)
+            return qa_prompt_filled, docs
+
+        def invoke(self, inputs: Dict[str, Any]) -> Dict[str, Any]:
+            qa_prompt_filled, docs = self._hazirla(inputs)
             try:
                 answer_msg = self.llm.invoke(qa_prompt_filled)
             except Exception as e:
@@ -601,6 +601,16 @@ def _create_chain_instance():
             answer_text = getattr(answer_msg, "content", str(answer_msg))
 
             return {"answer": answer_text, "context": docs}
+
+        def stream(self, inputs: Dict[str, Any]):
+            """Cevabi parca parca uretir - her yield bir metin parcasidir (token-level)."""
+            qa_prompt_filled, docs = self._hazirla(inputs)
+            for chunk in self.llm.stream(qa_prompt_filled):
+                text = getattr(chunk, "content", "") or ""
+                if isinstance(text, list):
+                    text = "".join(str(t) for t in text)
+                if text:
+                    yield text
 
     class ChainContainer:
         def __init__(self, fc):

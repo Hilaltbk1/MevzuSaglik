@@ -148,47 +148,50 @@ export function Chat() {
     }
   };
 
-  // Send message
+   // Send message
   const handleSendMessage = async (e) => {
     e.preventDefault();
-    
+
     if (!inputMessage.trim() || !currentSessionId) return;
 
     const userMessage = inputMessage.trim();
     setInputMessage("");
     setIsSending(true);
 
-    // Optimistically add user message
-    setMessages((prev) => [...prev, { user: userMessage, assistant: null }]);
+    // Optimistic ekleme (assistant: "" -> ilk parca gelene kadar spinner gorunur)
+    setMessages((prev) => [...prev, { user: userMessage, assistant: "" }]);
 
     try {
-      const response = await chatAPI.sendMessage(
+      await chatAPI.streamMessage(
         userMessage,
         user?.userName,
         currentSessionId,
-        user?.userName
+        (text) => {
+          // Her parca geldiginde son mesaja ekle
+          setMessages((prev) => {
+            const newMessages = [...prev];
+            const last = newMessages[newMessages.length - 1];
+            newMessages[newMessages.length - 1] = {
+              ...last,
+              assistant: (last.assistant || "") + text,
+            };
+            return newMessages;
+          });
+        }
       );
-
-      const assistantMessage = response.response || "Yanıt alınamadı.";
-
-      // Update the last message with assistant response
-      setMessages((prev) => {
-        const newMessages = [...prev];
-        newMessages[newMessages.length - 1].assistant = assistantMessage;
-        return newMessages;
-      });
     } catch (error) {
       console.error("Mesaj gönderilemedi:", error);
-      
-      // Update with error message
+
       setMessages((prev) => {
         const newMessages = [...prev];
-        newMessages[newMessages.length - 1].assistant = 
-          "❌ Bir hata oluştu. Lütfen tekrar deneyin.";
+        newMessages[newMessages.length - 1].assistant =
+          error.message === "kota"
+            ? "⚠️ Kota sınırına ulaşıldı. Lütfen 1 dakika bekleyip tekrar deneyin."
+            : "❌ Bir hata oluştu. Lütfen tekrar deneyin.";
         return newMessages;
       });
 
-      if (error.response?.status === 429) {
+      if (error.status === 429 || error.message === "kota") {
         toast.error("Günlük limitinize ulaştınız");
       } else {
         toast.error("Mesaj gönderilemedi");
@@ -196,6 +199,7 @@ export function Chat() {
     } finally {
       setIsSending(false);
     }
+
   };
 
   // Handle file upload

@@ -121,6 +121,60 @@ export const chatAPI = {
     });
     return response.data;
   },
+    // sendMessage'in virgulunden sonra, ayni obje icine ekle:
+  streamMessage: async (message, userName, sessionUuid, onChunk) => {
+    const token = localStorage.getItem("access_token");
+    const apiKey = localStorage.getItem("api_key");
+
+const response = await fetch(`${API_URL}/search/chat/stream`, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(apiKey ? { "X-API-Key": apiKey } : {}),
+  },
+  body: JSON.stringify({
+    message: message,
+    user_name: userName,
+    session_uuid: sessionUuid,
+  }),
+});
+
+if (response.status === 429) {
+  const err = new Error("kota");
+  err.status = 429;
+  throw err;
+}
+if (!response.ok) {
+  const err = new Error("sunucu");
+  err.status = response.status;
+  throw err;
+}
+
+const reader = response.body.getReader();
+const decoder = new TextDecoder();
+let buffer = "";
+
+while (true) {
+  const { done, value } = await reader.read();
+  if (done) break;
+  buffer += decoder.decode(value, { stream: true });
+  const lines = buffer.split("\n");
+  buffer = lines.pop();
+
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    let evt;
+    try { evt = JSON.parse(line); } catch (e) { continue; }
+    if (evt.type === "chunk") {
+      onChunk(evt.text);
+    } else if (evt.type === "error") {
+      throw new Error(evt.detail === "kota" ? "kota" : "sunucu");
+    }
+  }
+}
+
+  },
 };
 
 // ==================== DOCUMENT API ====================
