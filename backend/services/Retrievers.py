@@ -90,15 +90,16 @@ def _create_chain_instance():
         thinking_budget=0,  # reasoning model: dusunme tokenlari cevap butcesini yutmasin
         max_output_tokens=2048,  # thinking kapali, cevaba tam butce; mevzuat cevaplari uzun olabilir
         max_retries=1,  # kota hatasında dakikalarca asılı kalmasın
-        timeout=45,  # 45 sn'de cevap yoksa isteği bırak
+        timeout=60,  #  sn'de cevap yoksa isteği bırak
     )
     prep_llm = ChatGoogleGenerativeAI(
         model=settings.LLM_MODEL_NAME or "gemini-2.5-flash",
         google_api_key=settings.GOOGLE_API_KEY,
         temperature=0,
         thinking_budget=0,
-        max_retries=1,
-        timeout=15,
+        max_output_tokens=300,  # rewrite/decompose kisa metin - fazlasini uretmesin
+        max_retries=0,  # kota hatasinda hemen dus - bekleme yok, retry kotayi daha hizli bitirir
+        timeout=10,
     )
 
     v_db, split_text = initialize_vector_store(rebuild_db=False)
@@ -591,7 +592,12 @@ def _create_chain_instance():
 
             context_text = "\n\n".join(formatted_docs)
             qa_prompt_filled = self.qa_prompt.format(input=question, context=context_text)
-            answer_msg = self.llm.invoke(qa_prompt_filled)
+            try:
+                answer_msg = self.llm.invoke(qa_prompt_filled)
+            except Exception as e:
+                if "RESOURCE_EXHAUSTED" in str(e) or "exceeded your current quota" in str(e):
+                    logger.warning(f"⚠️ Kota hatasi cevap asamasinda: {str(e)[:120]}")
+                raise
             answer_text = getattr(answer_msg, "content", str(answer_msg))
 
             return {"answer": answer_text, "context": docs}
