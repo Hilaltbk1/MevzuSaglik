@@ -18,7 +18,7 @@ from qdrant_client.models import Filter, FieldCondition, MatchValue, MatchAny
 from backend.config.configuration import Settings
 from backend.logger import logger
 from backend.prompt.My_Prompt import create_prompt
-from backend.services.chunking11 import assemble_parent, source_label
+from backend.services.chunking11 import assemble_parent, source_label ,madde_label
 from backend.services.text_utils import tokenize
 from backend.services.topic_router import classify_topics, should_apply_topic_filter
 
@@ -613,8 +613,33 @@ def _create_chain_instance():
             return {"answer": answer_text, "context": docs}
 
         def stream(self, inputs: Dict[str, Any]):
-            """Cevabi parca parca uretir - her yield bir metin parcasidir (token-level)."""
+            """Once kaynaklari, sonra cevabi parca parca dondurur.
+            Ilk yield: {"type": "sources", "sources": [...]}
+            Sonraki yield'ler: {"type": "chunk", "text": "..."}
+            """
             qa_prompt_filled, docs = self._hazirla(inputs)
+
+            # Kaynaklari topla (ask_question'daki mantigin aynisi)
+            sources = []
+            seen = set()
+            for doc in docs:
+                meta = doc.metadata or {}
+                label = (
+                    meta.get("source_label")
+                    or source_label(meta)
+                    or meta.get("Mevzuat_Adi", "Bilinmeyen")
+                )
+                if label in seen:
+                    continue
+                seen.add(label)
+                sources.append({
+                    "title": label,
+                    "url": meta.get("source_url") or meta.get("url") or "",
+                    "article": madde_label(meta) or "",
+                    "snippet": (doc.page_content or "")[:200],
+                })
+            yield {"type": "sources", "sources": sources}
+
             _t = time.time()
             _first = True
             for chunk in self.llm.stream(qa_prompt_filled):
@@ -625,7 +650,7 @@ def _create_chain_instance():
                 if isinstance(text, list):
                     text = "".join(str(t) for t in text)
                 if text:
-                    yield text
+                    yield {"type": "chunk", "text": text}
 
     class ChainContainer:
         def __init__(self, fc):

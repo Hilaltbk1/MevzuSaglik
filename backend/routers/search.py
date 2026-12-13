@@ -196,12 +196,18 @@ def chat_stream(
         try:
             container = retrieval_chain()
             for piece in container.full_chain.stream({
-                "input":           user_input,
-                "chat_history":    chat_history,
+                "input": user_input,
+                "chat_history": chat_history,
                 "current_user_id": current_user.id,
             }):
-                full_answer.append(piece)
-                yield json.dumps({"type": "chunk", "text": piece}, ensure_ascii=False) + "\n"
+                # stream artik sozluk donduruyor: once sources, sonra chunk'lar
+                if isinstance(piece, dict) and piece.get("type") == "sources":
+                    yield json.dumps(piece, ensure_ascii=False) + "\n"
+                    continue
+                text = piece.get("text", "") if isinstance(piece, dict) else str(piece)
+                if text:
+                    full_answer.append(text)
+                    yield json.dumps({"type": "chunk", "text": text}, ensure_ascii=False) + "\n"
 
             answer = "".join(full_answer)
 

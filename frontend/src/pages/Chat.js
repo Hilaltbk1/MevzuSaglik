@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import {
   LogOut,
   MessageSquare,
@@ -110,6 +112,7 @@ export function Chat() {
         formatted.push({
           user: tempUser,
           assistant: content,
+          sources: [],
         });
         tempUser = null;
       }
@@ -117,9 +120,10 @@ export function Chat() {
 
     // If there's a dangling user message
     if (tempUser) {
-      formatted.push({
+           formatted.push({
         user: tempUser,
         assistant: null,
+        sources: [],
       });
     }
 
@@ -157,8 +161,7 @@ export function Chat() {
     setIsSending(true);
 
     // Optimistic ekleme (assistant: "" -> ilk parca gelene kadar spinner gorunur)
-    setMessages((prev) => [...prev, { user: userMessage, assistant: "" }]);
-
+    setMessages((prev) => [...prev, { user: userMessage, assistant: "", sources: [] }]);
     try {
       await chatAPI.streamMessage(
         userMessage,
@@ -173,6 +176,15 @@ export function Chat() {
               ...last,
               assistant: (last.assistant || "") + text,
             };
+            return newMessages;
+          });
+        },
+        (sources) => {
+          // Kaynaklar cevaptan once gelir, son mesaja isle
+          setMessages((prev) => {
+            const newMessages = [...prev];
+            const last = newMessages[newMessages.length - 1];
+            newMessages[newMessages.length - 1] = { ...last, sources: sources };
             return newMessages;
           });
         }
@@ -425,20 +437,52 @@ export function Chat() {
                           </div>
                         </div>
                       )}
-
-                      {/* Assistant Message */}
                       {msg.assistant ? (
                         <div className="flex justify-start">
                           <div className="max-w-[80%] rounded-2xl border border-[var(--hairline)] bg-white px-5 py-4 shadow-sm">
-                            <p className="text-[15px] leading-relaxed text-[var(--ink)] whitespace-pre-wrap">
-                              {msg.assistant}
-                            </p>
+                            <div className="chat-markdown text-[15px] leading-relaxed text-[var(--ink)]">
+                              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                {msg.assistant}
+                              </ReactMarkdown>
+                            </div>
+                            {msg.sources && msg.sources.length > 0 && (
+                              <div className="mt-3 border-t border-[var(--hairline)] pt-3">
+                                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#6C6C74]">
+                                  Kaynaklar
+                                </p>
+                                <ul className="space-y-1">
+                                  {msg.sources.map((s, i) => (
+                                    <li key={i} className="text-sm">
+                                      {s.url ? (
+                                        <a
+                                          href={s.url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="text-[var(--burgundy)] underline underline-offset-2 hover:opacity-80"
+                                        >
+                                          {s.title}
+                                          {s.article ? " · " + s.article : ""}
+                                        </a>
+                                      ) : (
+                                        <span className="text-[var(--ink)]">
+                                          {s.title}
+                                          {s.article ? " · " + s.article : ""}
+                                        </span>
+                                      )}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
                           </div>
                         </div>
                       ) : msg.user ? (
                         <div className="flex justify-start">
                           <div className="max-w-[80%] rounded-2xl border border-[var(--hairline)] bg-white px-5 py-4">
-                            <Loader2 size={20} className="animate-spin text-[var(--burgundy)]" />
+                            <div className="flex items-center gap-2 text-sm text-[#6C6C74]">
+                              <Loader2 size={16} className="animate-spin text-[var(--burgundy)]" />
+                              <span>Kaynaklar taranıyor...</span>
+                            </div>
                           </div>
                         </div>
                       ) : null}

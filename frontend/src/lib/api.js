@@ -1,20 +1,26 @@
+
 import axios from "axios";
 
-// Backend URL
-// Backend URL - production'da ayni origin (backend build'i kendisi serve ediyor)
-const API_URL = process.env.NODE_ENV === "production"
-  ? ""
-  : (process.env.REACT_APP_API_URL || "http://localhost:8000");
-// Axios instance
+// ==================== BACKEND URL ====================
+// Production ortamında aynı origin kullanılır.
+// Development ortamında localhost:8000 kullanılır.
+const API_URL =
+  process.env.NODE_ENV === "production"
+    ? ""
+    : process.env.REACT_APP_API_URL || "http://localhost:8000";
+
+// ==================== AXIOS INSTANCE ====================
+
 const api = axios.create({
   baseURL: API_URL,
-  timeout: 240000, // 120 saniye timeout (chat için uzun olabilir)
+  timeout: 240000, // 240 saniye (4 dakika)
   headers: {
     "Content-Type": "application/json",
   },
 });
 
-// Request interceptor - Her istekte token ekle
+// ==================== REQUEST INTERCEPTOR ====================
+
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem("access_token");
@@ -23,6 +29,7 @@ api.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+
     if (apiKey) {
       config.headers["X-API-Key"] = apiKey;
     }
@@ -34,17 +41,19 @@ api.interceptors.request.use(
   }
 );
 
-// Response interceptor - Hata yönetimi
+// ==================== RESPONSE INTERCEPTOR ====================
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      // Token geçersiz, oturumu temizle
       localStorage.removeItem("access_token");
       localStorage.removeItem("api_key");
       localStorage.removeItem("user_name");
+
       window.location.href = "/login";
     }
+
     return Promise.reject(error);
   }
 );
@@ -52,18 +61,23 @@ api.interceptors.response.use(
 // ==================== AUTH API ====================
 
 export const authAPI = {
+
   // Login
   login: async (username, password) => {
     const response = await api.post("/auth/login", {
       user_name: username,
       password: password,
     });
+
     return response.data;
   },
+
+  // Register
   register: async (userData) => {
-  const res = await api.post("/auth/register", userData);
-  return res.data;
-},
+    const response = await api.post("/auth/register", userData);
+
+    return response.data;
+  },
 
   // Logout
   logout: async () => {
@@ -79,9 +93,10 @@ export const authAPI = {
     }
   },
 
-  // Kullanıcı planını al
+  // Kullanıcı planını getir
   getUserPlan: async () => {
     const response = await api.get("/session/user_plan");
+
     return response.data?.plan || "free";
   },
 };
@@ -89,23 +104,27 @@ export const authAPI = {
 // ==================== SESSION API ====================
 
 export const sessionAPI = {
+
   // Yeni session oluştur
   createSession: async (userName) => {
     const response = await api.post("/session/create_session", {
       user_name: userName,
     });
+
     return response.data;
   },
 
   // Kullanıcının tüm sessionlarını getir
   getSessions: async () => {
     const response = await api.get("/session/sessions");
+
     return response.data;
   },
 
   // Session geçmişini getir
   getSessionHistory: async (sessionUuid) => {
     const response = await api.get(`/history/${sessionUuid}`);
+
     return response.data;
   },
 };
@@ -113,89 +132,180 @@ export const sessionAPI = {
 // ==================== CHAT API ====================
 
 export const chatAPI = {
-  // Mesaj gönder
-  sendMessage: async (message, userName, sessionUuid, userId = "Anonymous") => {
+
+  // Normal mesaj gönderme
+  sendMessage: async (
+    message,
+    userName,
+    sessionUuid,
+    userId = "Anonymous"
+  ) => {
     const response = await api.post("/search/chat", {
       message: message,
       user_name: userName,
       session_uuid: sessionUuid,
       user_id: userId,
     });
+
     return response.data;
   },
-    // sendMessage'in virgulunden sonra, ayni obje icine ekle:
-  streamMessage: async (message, userName, sessionUuid, onChunk) => {
+
+  // Streaming mesaj gönderme
+  streamMessage: async (
+    message,
+    userName,
+    sessionUuid,
+    onChunk,
+    onSources = () => {}
+  ) => {
+
     const token = localStorage.getItem("access_token");
     const apiKey = localStorage.getItem("api_key");
 
-const response = await fetch(`${API_URL}/search/chat/stream`, {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...(apiKey ? { "X-API-Key": apiKey } : {}),
-  },
-  body: JSON.stringify({
-    message: message,
-    user_name: userName,
-    session_uuid: sessionUuid,
-  }),
-});
+    const response = await fetch(`${API_URL}/search/chat/stream`, {
+      method: "POST",
 
-if (response.status === 429) {
-  const err = new Error("kota");
-  err.status = 429;
-  throw err;
-}
-if (!response.ok) {
-  const err = new Error("sunucu");
-  err.status = response.status;
-  throw err;
-}
+      headers: {
+        "Content-Type": "application/json",
 
-const reader = response.body.getReader();
-const decoder = new TextDecoder();
-let buffer = "";
+        ...(token
+          ? { Authorization: `Bearer ${token}` }
+          : {}),
 
-while (true) {
-  const { done, value } = await reader.read();
-  if (done) break;
-  buffer += decoder.decode(value, { stream: true });
-  const lines = buffer.split("\n");
-  buffer = lines.pop();
+        ...(apiKey
+          ? { "X-API-Key": apiKey }
+          : {}),
+      },
 
-  for (const line of lines) {
-    if (!line.trim()) continue;
-    let evt;
-    try { evt = JSON.parse(line); } catch (e) { continue; }
-    if (evt.type === "chunk") {
-      onChunk(evt.text);
-    } else if (evt.type === "error") {
-      throw new Error(evt.detail === "kota" ? "kota" : "sunucu");
+      body: JSON.stringify({
+        message: message,
+        user_name: userName,
+        session_uuid: sessionUuid,
+      }),
+    });
+
+    // Kota kontrolü
+    if (response.status === 429) {
+      const error = new Error("kota");
+      error.status = 429;
+      throw error;
     }
-  }
-}
 
+    // Sunucu hata kontrolü
+    if (!response.ok) {
+      const error = new Error("sunucu");
+      error.status = response.status;
+      throw error;
+    }
+
+    // Stream kontrolü
+    if (!response.body) {
+      throw new Error("Streaming desteklenmiyor.");
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+
+    let buffer = "";
+
+    const processLine = (line) => {
+      if (!line.trim()) return;
+
+      let event;
+
+      try {
+        event = JSON.parse(line);
+      } catch (error) {
+        console.error("Stream JSON parse error:", error);
+        return;
+      }
+
+      if (event.type === "chunk") {
+        onChunk(event.text);
+      }
+
+      else if (event.type === "sources") {
+        onSources(event.sources || []);
+      }
+
+      else if (event.type === "error") {
+        const error = new Error(
+          event.detail === "kota" ? "kota" : "sunucu"
+        );
+
+        throw error;
+      }
+    };
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split("\n");
+
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          processLine(line);
+        }
+      }
+
+      // Decoder içerisinde kalan son veriyi al
+      buffer += decoder.decode();
+
+      // Son satırı işle
+      if (buffer.trim()) {
+        processLine(buffer);
+      }
+
+    } catch (error) {
+      await reader.cancel().catch(() => {});
+      throw error;
+    }
   },
 };
 
 // ==================== DOCUMENT API ====================
 
 export const documentAPI = {
-  // Belge yükle
+
+  // Belge yükleme
   uploadDocuments: async (files) => {
     const formData = new FormData();
+
     files.forEach((file) => {
       formData.append("files", file);
     });
 
-    const response = await api.post("/add_documents/add", formData, {
-      headers: {
-        "Content-Type": "multipart/form-data",
-      },
-    });
+    const response = await api.post(
+      "/add_documents/add",
+      formData
+    );
+
+    return response.data;
+  },
+    // Kullanicinin kendi belgeleri
+  getMyDocuments: async () => {
+    const response = await api.get("/add_documents/my_documents");
+    return response.data;
+  },
+
+  deleteMyDocument: async (docId) => {
+    const response = await api.delete(`/add_documents/delete/${docId}`);
+    return response.data;
+  },
+
+  // Yukleme sonucunu sorgula (duplicate mesaji burada)
+  getUploadStatus: async (taskId) => {
+    const response = await api.get(`/add_documents/status/${taskId}`);
     return response.data;
   },
 };
+
+// ==================== DEFAULT EXPORT ====================
 
 export default api;
