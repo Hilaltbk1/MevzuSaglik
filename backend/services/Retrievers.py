@@ -80,21 +80,21 @@ def _create_chain_instance():
     logger.info("🚀 RAG zinciri başlatılıyor...")
 
     llm = ChatGoogleGenerativeAI(
-        model=settings.LLM_MODEL_NAME or "gemini-2.5-flash",
+        model=settings.LLM_MODEL_NAME or "gemini-3.8-flash",
         google_api_key=settings.GOOGLE_API_KEY,
         temperature=0,
-        thinking_budget=0,  # reasoning model: dusunme tokenlari cevap butcesini yutmasin
-        max_output_tokens=2048,  # thinking kapali, cevaba tam butce; mevzuat cevaplari uzun olabilir
-        max_retries=1,  # kota hatasında dakikalarca asılı kalmasın
-        timeout=60,  #  sn'de cevap yoksa isteği bırak
+        generation_config={"thinking_config": {"thinking_level": "low"}},  # Gemini 3: düşünmeyi min. indir
+        max_output_tokens=2048,
+        max_retries=1,
+        timeout=60,
     )
     prep_llm = ChatGoogleGenerativeAI(
-        model=settings.LLM_MODEL_NAME or "gemini-2.5-flash",
+        model=settings.LLM_MODEL_NAME or "gemini-3.8-flash",
         google_api_key=settings.GOOGLE_API_KEY,
         temperature=0,
-        thinking_budget=0,
-        max_output_tokens=300,  # rewrite/decompose kisa metin - fazlasini uretmesin
-        max_retries=0,  # kota hatasinda hemen dus - bekleme yok, retry kotayi daha hizli bitirir
+        generation_config={"thinking_config": {"thinking_level": "low"}},  # Gemini 3: düşünmeyi min. indir
+        max_output_tokens=300,
+        max_retries=0,
         timeout=10,
     )
 
