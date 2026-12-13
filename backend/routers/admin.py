@@ -570,4 +570,84 @@ admin_user: UserModel = Depends(require_admin),
 
         ],
 
+
+    }
+@router.get("/metrics/dashboard")
+def metrics_dashboard(
+    days: int = 14,
+    db: Session = Depends(get_db),
+    admin_user: UserModel = Depends(require_admin),
+):
+    """Admin paneli Metrikler sekmesi icin ozet: kartlar, gunluk seri, hata dagilimi, top users."""
+    since = datetime.utcnow() - timedelta(days=days)
+    rows = (
+        db.query(MetricEventModel)
+        .filter(MetricEventModel.created_at >= since)
+        .all()
+    )
+
+    total = len(rows)
+    success_count = 0
+    latency_total = 0
+    latency_count = 0
+    no_source_count = 0
+    by_error: Counter = Counter()
+
+    daily_map = {}
+    for r in rows:
+        if r.success:
+            success_count += 1
+        if r.error_kind:
+            by_error[r.error_kind] += 1
+        if r.latency_ms is not None:
+            latency_total += r.latency_ms
+            latency_count += 1
+        if r.no_source:
+            no_source_count += 1
+
+        d_key = r.created_at.strftime("%Y-%m-%d")
+        bucket = daily_map.setdefault(d_key, {"total": 0, "errors": 0, "lat_sum": 0.0, "lat_n": 0})
+        bucket["total"] += 1
+        if r.error_kind:
+            bucket["errors"] += 1
+        if r.latency_ms is not None:
+            bucket["lat_sum"] += r.latency_ms
+            bucket["lat_n"] += 1
+
+    # Bos gunleri de doldur -> grafikte hicbir gun atlamaz
+    daily = []
+    day_cursor = date.today() - timedelta(days=days - 1)
+    today = date.today()
+    while day_cursor <= today:
+        key = day_cursor.strftime("%Y-%m-%d")
+        b = daily_map.get(key)
+        daily.append({
+            "date": key,
+            "total": b["total"] if b else 0,
+            "errors": b["errors"] if b else 0,
+            "avg_latency_s": round(b["lat_sum"] / b["lat_n"] / 1000, 1) if b and b["lat_n"] else 0,
+        })
+        day_cursor += timedelta(days=1)
+
+    top_users = (
+        db.query(MetricEventModel.user_id, func.count(MetricEventModel.id))
+        .filter(
+            MetricEventModel.created_at >= since,
+            MetricEventModel.event_type == "chat_latency",
+        )
+        .group_by(MetricEventModel.user_id)
+        .order_by(func.count(MetricEventModel.id).desc())
+        .limit(5)
+        .all()
+    )
+
+    return {
+        "days": days,
+        "total": total,
+        "success_rate": round(100 * success_count / total, 1) if total else None,
+        "avg_latency_s": round(latency_total / latency_count / 1000, 1) if latency_count else None,
+        "no_source_count": no_source_count,
+        "daily": daily,
+        "by_error_kind": dict(by_error),
+        "top_users": [[uid, cnt] for uid, cnt in top_users],
     }
