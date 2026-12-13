@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import time
 import threading
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -458,6 +459,8 @@ def _create_chain_instance():
             question: str = inputs.get("input", "")
             chat_history: List[Any] = inputs.get("chat_history", [])
             current_user_id: Optional[int] = inputs.get("current_user_id", None)
+            _t0 = time.time()
+            _t = _t0
 
             # ── Query Decomposition / Multi-Query ──────────────────────────
             # ── Query Decomposition / Multi-Query ──────────────────────────
@@ -474,6 +477,8 @@ def _create_chain_instance():
 
                 queries = [question]
             logger.info(f"🔍 {len(queries)} sorgu: {queries}")
+            logger.info(f"[TIMING] prep (rewrite-decompose): {time.time()-_t:.1f}s")
+            _t = time.time()
 
             # Topic routing — hazırlanmış ilk sorgu üzerinden
             search_query = queries[0]
@@ -513,6 +518,8 @@ def _create_chain_instance():
                     all_scores[key] = all_scores.get(key, 0) + 1 / (k_rrf + rank + 1)
                     all_docs_map[key] = doc
 
+            logger.info(f"[TIMING] retrieval (qdrant+bm25+rrf): {time.time()-_t:.1f}s")
+            _t = time.time()
             sorted_keys = sorted(all_scores, key=lambda x: all_scores[x], reverse=True)
             docs = [all_docs_map[k] for k in sorted_keys[:15]]
             logger.info(f"🔀 multi-query RRF: {len(all_docs_map)} aday → top {len(docs)}")
@@ -546,6 +553,8 @@ def _create_chain_instance():
                 docs = docs[:6]
             docs = self._expand_to_parents(docs)
 
+            logger.info(f"[TIMING] rerank+expand: {time.time()-_t:.1f}s")
+            _t = time.time()
             # ── Corrective RAG + Abstention ───────────────────────────────
             if not docs or corrective_trigger:
                 reason = "alakasız belgeler" if corrective_trigger else "boş sonuç"
@@ -588,6 +597,7 @@ def _create_chain_instance():
 
             context_text = "\n\n".join(formatted_docs)
             qa_prompt_filled = self.qa_prompt.format(input=question, context=context_text)
+            logger.info(f"[TIMING] hazirla TOPLAM: {time.time()-_t0:.1f}s")
             return qa_prompt_filled, docs
 
         def invoke(self, inputs: Dict[str, Any]) -> Dict[str, Any]:
@@ -605,7 +615,12 @@ def _create_chain_instance():
         def stream(self, inputs: Dict[str, Any]):
             """Cevabi parca parca uretir - her yield bir metin parcasidir (token-level)."""
             qa_prompt_filled, docs = self._hazirla(inputs)
+            _t = time.time()
+            _first = True
             for chunk in self.llm.stream(qa_prompt_filled):
+                if _first:
+                    logger.info(f"[TIMING] LLM ilk token: {time.time()-_t:.1f}s (hazirla sonrasi)")
+                    _first = False
                 text = getattr(chunk, "content", "") or ""
                 if isinstance(text, list):
                     text = "".join(str(t) for t in text)

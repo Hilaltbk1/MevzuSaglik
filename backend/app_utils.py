@@ -4,7 +4,6 @@ from dotenv import load_dotenv
 load_dotenv()
 from langchain_google_genai import ChatGoogleGenerativeAI
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
 from starlette.middleware.cors import CORSMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
@@ -12,7 +11,6 @@ from slowapi.errors import RateLimitExceeded
 from backend.config.configuration import Settings
 from backend.llm_client import llm_client
 from backend.routers import search, history, session_router, admin, add_documents, billing, health, auth_router, system
-import google.generativeai as genai
 from backend.routers.two_factor import router as two_factor_router
 from backend.logger import logger
 from backend.schemas.metric_model import MetricEventModel  # noqa: F401

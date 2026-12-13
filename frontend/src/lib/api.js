@@ -1,8 +1,10 @@
 import axios from "axios";
 
 // Backend URL
-const API_URL = process.env.REACT_APP_API_URL || "http://localhost:8000";
-
+// Backend URL - production'da ayni origin (backend build'i kendisi serve ediyor)
+const API_URL = process.env.NODE_ENV === "production"
+  ? ""
+  : (process.env.REACT_APP_API_URL || "http://localhost:8000");
 // Axios instance
 const api = axios.create({
   baseURL: API_URL,
