@@ -11,7 +11,8 @@ import {
   Send,
   Upload,
   Loader2,
-  Clock
+  Clock,
+  FileText
 } from "lucide-react";
 import { toast } from "sonner";
 import { sessionAPI, chatAPI, documentAPI } from "@/lib/api";
@@ -32,7 +33,9 @@ export function Chat() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [isLoadingSessions, setIsLoadingSessions] = useState(true);
-
+  const [showMyDocs, setShowMyDocs] = useState(false);
+  const [myDocs, setMyDocs] = useState([]);
+  const [isLoadingDocs, setIsLoadingDocs] = useState(false);
   // Scroll to bottom of messages
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -227,7 +230,28 @@ export function Chat() {
 
     try {
       const response = await documentAPI.uploadDocuments(files);
-      toast.success(response.message || "Belgeler başarıyla yüklendi", { id: "upload" });
+
+      if (response.task_id) {
+        // Arka plan islemesi bitince sonucu bildir (duplicate dahil)
+        const poll = setInterval(async () => {
+          try {
+            const st = await documentAPI.getUploadStatus(response.task_id);
+            if (st?.status && st.status !== "processing") {
+              clearInterval(poll);
+              const msg = st.message || "İşlem tamamlandı";
+              if (msg.includes("zaten mevcut") || msg.includes("Atlanan")) {
+                toast.warning(msg, { id: "upload", duration: 10000 });
+              } else {
+                toast.success(msg, { id: "upload", duration: 8000 });
+              }
+            }
+          } catch {
+            clearInterval(poll);
+          }
+        }, 3000);
+      } else {
+        toast.success(response.message || "Belgeler başarıyla yüklendi", { id: "upload" });
+      }
     } catch (error) {
       console.error("Belge yüklenemedi:", error);
       
@@ -243,7 +267,29 @@ export function Chat() {
       fileInputRef.current.value = "";
     }
   };
+  // Belgelerim
+  const loadMyDocs = async () => {
+    setIsLoadingDocs(true);
+    try {
+      const data = await documentAPI.getMyDocuments();
+      setMyDocs(data || []);
+    } catch (error) {
+      toast.error("Belgeler yüklenemedi");
+    } finally {
+      setIsLoadingDocs(false);
+    }
+  };
 
+  const handleDeleteMyDoc = async (docId) => {
+    if (!window.confirm("Bu belgeyi silmek istediğine emin misin? Artık soru sorulamaz hale gelir.")) return;
+    try {
+      await documentAPI.deleteMyDocument(docId);
+      toast.success("Belge silindi");
+      loadMyDocs();
+    } catch (error) {
+      toast.error("Silme başarısız");
+    }
+  };
   // Handle logout
   const handleLogout = async () => {
     await logout();
@@ -348,6 +394,17 @@ export function Chat() {
                 Pro plan gerekli
               </p>
             )}
+          </div>
+
+          {/* Belgelerim */}
+          <div className="px-4 pb-4">
+            <button
+              onClick={() => { setShowMyDocs(true); loadMyDocs(); }}
+              className="btn-ghost w-full flex items-center justify-center gap-2"
+            >
+              <FileText size={16} />
+              Belgelerim
+            </button>
           </div>
 
           {/* Sessions List */}
@@ -523,6 +580,59 @@ export function Chat() {
           </div>
         </div>
       </div>
+      {/* Belgelerim modal */}
+      <AnimatePresence>
+        {showMyDocs && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+            onClick={() => setShowMyDocs(false)}
+          >
+            <div
+              className="max-h-[70vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="font-display text-lg text-[var(--ink)]">Belgelerim</h3>
+                <button onClick={() => setShowMyDocs(false)} className="text-sm text-[#6C6C74] hover:text-[var(--ink)]">
+                  Kapat
+                </button>
+              </div>
+              {isLoadingDocs ? (
+                <div className="flex justify-center py-8">
+                  <Loader2 size={20} className="animate-spin text-[var(--burgundy)]" />
+                </div>
+              ) : myDocs.length === 0 ? (
+                <p className="py-4 text-center text-sm text-[#6C6C74]">
+                  Henüz belge yüklemedin. Sol üstteki "Belge Yükle" butonuyla yükleyebilirsin.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {myDocs.map((d) => (
+                    <div key={d.id} className="flex items-center justify-between rounded-xl border border-[var(--hairline)] p-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-[var(--ink)]">{d.title}</p>
+                        <p className="text-xs text-[#6C6C74]">
+                          {d.status === "ready" ? "Hazır" : d.status === "processing" ? "İşleniyor..." : d.status}
+                          {d.chunk_count ? " · " + d.chunk_count + " parça" : ""}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => handleDeleteMyDoc(d.id)}
+                        className="shrink-0 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                      >
+                        Sil
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
