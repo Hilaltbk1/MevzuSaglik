@@ -361,7 +361,7 @@ def _create_chain_instance():
             self.ctx_prompt = ctx_prompt
             self.doc_prompt = doc_prompt
 
-        def _expand_to_parents(self, docs, cap=4000, max_parents=4):
+        def _expand_to_parents(self, docs, cap=2000, max_parents=3):
             out, seen = [], set()
             for d in docs:
                 pid = d.metadata.get("parent_id")
@@ -521,7 +521,7 @@ def _create_chain_instance():
             logger.info(f"[TIMING] retrieval (qdrant+bm25+rrf): {time.time()-_t:.1f}s")
             _t = time.time()
             sorted_keys = sorted(all_scores, key=lambda x: all_scores[x], reverse=True)
-            docs = [all_docs_map[k] for k in sorted_keys[:15]]
+            docs = [all_docs_map[k] for k in sorted_keys[:10]]
             logger.info(f"🔀 multi-query RRF: {len(all_docs_map)} aday → top {len(docs)}")
 
             # Manuel Re-Ranking
@@ -542,7 +542,7 @@ def _create_chain_instance():
                         corrective_trigger = True
                         docs = []
                     else:
-                        docs = [d for score, d in scored_docs[:6] if score > -3.0]
+                        docs = [d for score, d in scored_docs[:4] if score > -3.0]
                         if not docs:
                             logger.warning("⚠️ Re-Ranker yeterli güven puanı bulamadı, dökümanlar elendi.")
                             corrective_trigger = True
