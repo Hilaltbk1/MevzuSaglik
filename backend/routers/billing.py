@@ -44,7 +44,7 @@ def create_checkout(plan: PlanType, db: Session = Depends(get_db), current_user=
             line_items=[{"price": plan_price_id, "quantity": 1}],
             metadata={"tenant_id": str(tenant_id), "plan": plan.value},
 
-            success_url=f"{BASE_URL}/?payment=success&plan={plan.value}&tenant_id={tenant_id}",
+            success_url=f"{BASE_URL}/chat?payment=success&plan={plan}&tenant_id={tenant_id}",
             cancel_url=f"{BASE_URL}/?payment=cancel",
         )
     except stripe.error.StripeError as e:
