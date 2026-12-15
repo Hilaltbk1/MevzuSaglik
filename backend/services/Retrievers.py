@@ -387,7 +387,7 @@ def _create_chain_instance():
             return out
 
         # TEK çağrı: hem düzeltilmiş soru hem alternatifler aynı cevapta döner.
-        def _prepare_queries(self, question: str, chat_history: List[Any], n: int = 2) -> List[str]:
+        def _prepare_queries(self, question: str, chat_history: List[Any], n: int = 1) -> List[str]:
             """Tek LLM çağrısında: geçmişe göre soruyu düzelt + n alternatif üret."""
             history_text = "\n".join([getattr(m, "content", str(m)) for m in chat_history])
             prompt = (
@@ -472,7 +472,7 @@ def _create_chain_instance():
                 logger.info(f"🔀 Decomposition: {len(sub_questions)} alt soru → {sub_questions}")
                 queries = list(dict.fromkeys(sub_questions))
             else:
-                queries = self._prepare_queries(question, chat_history, n=2)
+                queries = self._prepare_queries(question, chat_history, n=1)
             if not queries:
 
                 queries = [question]
