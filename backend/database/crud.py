@@ -225,6 +225,21 @@ def upload_files_background(
             # document_id metadata'ya yaz
             doc.metadata["document_id"] = str(db_doc.id)
 
+            # Orijinal PDF'i Supabase Storage'a kaydet
+            try:
+                from backend.services.storage import upload_document
+                sp = upload_document(
+                    "public" if access_scope == "public" else f"user{owner_id}",
+                    str(db_doc.id),
+                    filename,
+                    fd["content"],
+                )
+                if sp:
+                    db_doc.storage_path = sp
+                    db.commit()
+            except Exception as st_err:
+                logger.warning(f"Storage kaydi atlandi ({filename}): {st_err}")
+
             # Otomatik kategori ata → Qdrant metadata topics ile aynı olsun
             assigned = []
             title_lower = filename.lower()

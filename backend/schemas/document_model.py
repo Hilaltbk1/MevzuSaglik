@@ -36,6 +36,7 @@ class DocumentModel(Base):
     owner_id         = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True)
     uploaded_by      = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     content_hash     = Column(String(64), nullable=True)
+    storage_path = Column(Text, nullable=True),
     status           = Column(String(20), nullable=False, server_default="pending", index=True)
     chunk_count      = Column(Integer, nullable=False, server_default="0")
     created_at       = Column(DateTime(timezone=True), nullable=False, server_default=text("now()"))

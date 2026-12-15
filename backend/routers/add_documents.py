@@ -194,7 +194,12 @@ async def delete_document(
 
     doc.status = "deleted"
     db.commit()
-
+    # Orijinal dosyayi Storage'dan da temizle
+    try:
+        from backend.services.storage import delete_document
+        delete_document(getattr(doc, "storage_path", None))
+    except Exception as st_err:
+        logger.warning(f"Storage silme atlandi: {st_err}")
     try:
         from backend.services.Retrievers import invalidate_chain
         invalidate_chain()
