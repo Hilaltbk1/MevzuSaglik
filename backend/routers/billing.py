@@ -9,8 +9,8 @@ router = APIRouter(prefix="/billing", tags=["Faturalama"])
 stripe.api_key = os.getenv("STRIPE_SECRET_KEY", "").strip()
 
 PLAN_PRICE_IDS = {
-    "pro":        "price_1TBEDZCy8ysSERSo2askuLJo".strip(),
-    "enterprise": "price_1TBEL2Cy8ysSERSoBPUXm1ns".strip(),
+    "pro":        "price_1Un3aAE087J0TdtdHHydXeqQ".strip(),
+    "enterprise": "price_1Un3b0E087J0TdtdDpXdrfZJ".strip(),
 }
 
 
