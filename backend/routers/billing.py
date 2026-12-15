@@ -40,7 +40,6 @@ def create_checkout(plan: PlanType, db: Session = Depends(get_db), current_user=
 
     try:
         session = stripe.checkout.Session.create(
-            payment_method_types=["card"],
             mode="subscription",
             line_items=[{"price": plan_price_id, "quantity": 1}],
             metadata={"tenant_id": str(tenant_id), "plan": plan.value},
