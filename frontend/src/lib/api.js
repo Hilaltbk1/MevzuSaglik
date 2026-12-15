@@ -306,6 +306,15 @@ export const documentAPI = {
   },
 };
 
+// ==================== BILLING API ====================
+
+export const billingAPI = {
+  // Stripe checkout session olustur, checkout_url doner
+  createCheckout: async (plan) => {
+    const response = await api.post(`/billing/checkout?plan=${plan}`);
+    return response.data;
+  },
+};
 // ==================== DEFAULT EXPORT ====================
 
 export default api;

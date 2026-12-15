@@ -15,8 +15,7 @@ import {
   FileText
 } from "lucide-react";
 import { toast } from "sonner";
-import { sessionAPI, chatAPI, documentAPI } from "@/lib/api";
-
+import { sessionAPI, chatAPI, documentAPI, billingAPI } from "@/lib/api";
 const EASE = [0.16, 1, 0.3, 1];
 
 export function Chat() {
@@ -290,6 +289,21 @@ export function Chat() {
       toast.error("Silme başarısız");
     }
   };
+
+    // Pro'ya yukselt -> Stripe checkout'a yonlendir
+  const handleUpgrade = async () => {
+    try {
+      const data = await billingAPI.createCheckout("pro");
+      if (data?.checkout_url) {
+        window.location.href = data.checkout_url;
+      } else {
+        toast.error("Ödeme sayfası açılamadı");
+      }
+    } catch (error) {
+      console.error("Checkout hatası:", error);
+      toast.error("Ödeme sayfası açılamadı");
+    }
+  };
   // Handle logout
   const handleLogout = async () => {
     await logout();
@@ -390,9 +404,12 @@ export function Chat() {
               Belge Yükle
             </button>
             {user?.plan === "free" && (
-              <p className="mt-2 text-xs text-center text-[#4C4C54]">
-                Pro plan gerekli
-              </p>
+              <button
+                onClick={handleUpgrade}
+                className="btn-navy mt-2 w-full justify-center text-sm"
+              >
+                Pro'ya Yükselt
+              </button>
             )}
           </div>
 
