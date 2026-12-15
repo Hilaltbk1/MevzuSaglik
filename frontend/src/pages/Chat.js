@@ -19,7 +19,7 @@ import { sessionAPI, chatAPI, documentAPI, billingAPI } from "@/lib/api";
 const EASE = [0.16, 1, 0.3, 1];
 
 export function Chat() {
-  const { user, logout } = useAuth();
+  const { user, logout, updatePlan } = useAuth();
   const navigate = useNavigate();
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -50,6 +50,29 @@ export function Chat() {
     loadSessions();
   }, []);
 
+  useEffect(() => {
+
+    const params = new URLSearchParams(window.location.search);
+
+    const payment = params.get("payment");
+
+    if (!payment) return;
+
+    if (payment === "success") {
+
+      toast.success("Ödemeniz alındı! Pro plana hoş geldiniz.");
+
+      updatePlan();
+
+    } else if (payment === "cancel") {
+
+      toast.info("Ödeme iptal edildi");
+
+    }
+    // Parametreyi temizle - yenilemede tekrar mesaj cikmasin
+    window.history.replaceState({}, "", window.location.pathname);
+
+  }, []);
   // Load session history when session changes
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
