@@ -273,6 +273,7 @@ export const chatAPI = {
 
 export const documentAPI = {
 
+
   // Belge yükleme
   uploadDocuments: async (files) => {
     const formData = new FormData();
@@ -283,7 +284,8 @@ export const documentAPI = {
 
     const response = await api.post(
       "/add_documents/add",
-      formData
+      formData,
+      { headers: { "Content-Type": "multipart/form-data" } }
     );
 
     return response.data;
