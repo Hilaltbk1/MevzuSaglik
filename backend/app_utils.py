@@ -8,11 +8,9 @@ from starlette.middleware.cors import CORSMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
-from backend.config.configuration import Settings
 from backend.llm_client import llm_client
 from backend.routers import search, history, session_router, admin, add_documents, billing, health, auth_router, system
 from backend.routers.two_factor import router as two_factor_router
-from backend.logger import logger
 from backend.schemas.metric_model import MetricEventModel  # noqa: F401
 # Limiter nesnesi oluştur
 limiter = Limiter(key_func=get_remote_address)
