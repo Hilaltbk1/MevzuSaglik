@@ -550,16 +550,21 @@ export function Chat() {
                                 <ul className="space-y-1">
                                   {msg.sources.map((s, i) => (
                                     <li key={i} className="text-sm">
-                                      {s.url ? (
+                                     {s.url ? (
                                         <a
                                           href={s.url}
+                                          onClick={async (e) => {
+                                            e.preventDefault();
+                                            try {
+                                              await documentAPI.openPdf(s.url);
+                                            } catch (err) {
+                                              toast.error(err.message || "PDF açılamadı");
+                                            }
+                                          }}
                                           target="_blank"
                                           rel="noopener noreferrer"
                                           className="text-[var(--burgundy)] underline underline-offset-2 hover:opacity-80"
-                                        >
-                                          {s.title}
-                                          {s.article ? " · " + s.article : ""}
-                                        </a>
+                                        ></a>
                                       ) : (
                                         <span className="text-[var(--ink)]">
                                           {s.title}

@@ -635,6 +635,8 @@ def _create_chain_instance():
                 sources.append({
                     "title": label,
                     "url": meta.get("source_url") or meta.get("url") or "",
+                    "mevzuat_adi": meta.get("Mevzuat_Adi") or "",
+                    "document_id": meta.get("document_id") or "",
                     "article": madde_label(meta) or "",
                     "snippet": (doc.page_content or "")[:200],
                 })

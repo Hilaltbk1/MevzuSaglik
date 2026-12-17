@@ -61,3 +61,17 @@ def delete_document(storage_path: Optional[str]) -> bool:
     except Exception as e:
         logger.error(f"Storage silme hatasi ({storage_path}): {e}")
         return False
+
+def get_document_bytes(storage_path):
+    """Storage'dan belge icerigini byte olarak dondurur. Hata olursa None."""
+    if not storage_path:
+        return None
+    client = _get_client()
+    if not client:
+        return None
+    try:
+        data = client.storage.from_(BUCKET_NAME).download(storage_path)
+        return data or None
+    except Exception as e:
+        print(f"Storage indirme hatasi ({storage_path}): {e}")
+        return None

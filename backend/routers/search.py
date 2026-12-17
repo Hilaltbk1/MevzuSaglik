@@ -202,6 +202,17 @@ def chat_stream(
             }):
                 # stream artik sozluk donduruyor: once sources, sonra chunk'lar
                 if isinstance(piece, dict) and piece.get("type") == "sources":
+
+                    from backend.services.doc_links import resolve_download_url
+
+                    for s in piece.get("sources", []):
+
+                        if not s.get("url"):
+                            s["url"] = resolve_download_url(
+                                db,
+                                s.get("mevzuat_adi") or s.get("title"),
+                                s.get("document_id"),
+                            )
                     yield json.dumps(piece, ensure_ascii=False) + "\n"
                     continue
                 text = piece.get("text", "") if isinstance(piece, dict) else str(piece)

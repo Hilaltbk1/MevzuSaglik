@@ -302,9 +302,39 @@ export const documentAPI = {
   },
 
   // Yukleme sonucunu sorgula (duplicate mesaji burada)
+ // Yukleme sonucunu sorgula (duplicate mesaji burada)
+
   getUploadStatus: async (taskId) => {
+
     const response = await api.get(`/add_documents/status/${taskId}`);
+
     return response.data;
+
+  },
+
+  // Kaynak PDF'i JWT ile cekip yeni sekmede acar
+  // (<a href> linki Authorization tasimadigi icin fetch + blob yontemi sart)
+  openPdf: async (urlPath) => {
+    const token = localStorage.getItem("access_token");
+    const apiKey = localStorage.getItem("api_key");
+    const res = await fetch(`${API_URL}${urlPath}`, {
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(apiKey ? { "X-API-Key": apiKey } : {}),
+      },
+    });
+    if (!res.ok) {
+      let detail = "PDF açılamadı";
+      try {
+        const j = await res.json();
+        if (j?.detail) detail = j.detail;
+      } catch {}
+      throw new Error(detail);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    window.open(url, "_blank");
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   },
 };
 

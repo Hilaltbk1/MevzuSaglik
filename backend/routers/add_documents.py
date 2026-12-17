@@ -231,3 +231,49 @@ def _process_upload(
         upload_status_store[task_id] = {"status": "error", "message": str(e)}
     finally:
         db.close()
+
+
+# ==================== KAYNAK PDF INDIRME ====================
+
+@router.get("/download/{document_id}")
+def download_document(
+    document_id: str,
+    db = Depends(get_db),
+    current_user = Depends(get_current_user),
+):
+    """Belgenin PDF'ini Storage'dan okuyup dondurur (kaynak tiklama ozelligi)."""
+    import uuid as _uuid
+    from urllib.parse import quote
+    from fastapi.responses import Response
+
+    try:
+        doc_uuid = _uuid.UUID(document_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Gecersiz belge kimligi")
+
+    doc = db.query(DocumentModel).filter(DocumentModel.id == doc_uuid).first()
+    if not doc:
+        raise HTTPException(status_code=404, detail="Belge bulunamadi")
+
+    # public belgeler her giris yapmis kullaniciya acik; private sadece sahibi/admin
+    if doc.access_scope != "public":
+        if doc.owner_id != current_user.id and getattr(current_user, "role", None) != UserRole.admin:
+            raise HTTPException(status_code=403, detail="Bu belgeye erisim yetkiniz yok")
+
+    if not doc.storage_path:
+        raise HTTPException(status_code=404, detail="Bu belgenin PDF'i yuklu degil")
+
+    from backend.services.storage import get_document_bytes
+    data = get_document_bytes(doc.storage_path)
+    if not data:
+        raise HTTPException(status_code=404, detail="PDF Storage'da bulunamadi")
+
+    filename = ((doc.title or "belge").strip() or "belge") + ".pdf"
+    return Response(
+        content=data,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f"inline; filename*=UTF-8''{quote(filename)}",
+            "Cache-Control": "private, max-age=3600",
+        },
+    )

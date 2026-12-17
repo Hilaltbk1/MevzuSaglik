@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from backend.database import crud
 from backend.services.chunking11 import source_label, madde_label
+from backend.services.doc_links import resolve_download_url
 OUT_OF_SCOPE_ANSWER = (
     "Bu soru sağlık mevzuatı kapsamı dışında. Ben kanun, yönetmelik, tebliğ ve "
     "uygulama rehberleri hakkında kaynaklı yanıt verebilirim. Sorunuzu mevzuatla "
@@ -103,7 +104,9 @@ def ask_question(
         sources.append(label)
         sources_detail.append(SourceItem(
             title=label,
-            url=meta.get("source_url") or meta.get("url") or "",
+            url=meta.get("source_url")
+                or meta.get("url")
+                or resolve_download_url(db, meta.get("Mevzuat_Adi")),
             article=madde_label(meta) or "",
             snippet=(doc.page_content or "")[:200],
         ))
