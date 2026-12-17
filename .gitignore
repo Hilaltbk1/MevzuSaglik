@@ -71,4 +71,6 @@ test_mailjet.py
 *_yedek_ilk.json
 *_yedek2*.json
 snapshot.json
-kategori_eslemesi.json
+kategori_eslemesi.jsonnode_modules/
+.env
+.env.*
