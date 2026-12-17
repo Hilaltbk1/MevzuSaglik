@@ -24,6 +24,8 @@ _PAYLOAD_INDEX_FIELDS = (
     "metadata.doc_key",
     "metadata.primary_topic",
     "metadata.topics",
+    "metadata.document_id",
+    "document_id",
 )
 
 
