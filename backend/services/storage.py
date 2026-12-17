@@ -35,8 +35,7 @@ def upload_document(scope: str, doc_id: str, filename: str, content: bytes) -> O
             return None
 
         path = f"{scope}/{doc_id}_{filename}"
-        client.storage.upload(
-            BUCKET_NAME,
+        client.storage.from_(BUCKET_NAME).upload(
             path,
             content,
             {"content-type": "application/pdf", "upsert": "true"},
@@ -56,7 +55,7 @@ def delete_document(storage_path: Optional[str]) -> bool:
         client = _get_client()
         if not client:
             return False
-        client.storage.remove(BUCKET_NAME, [storage_path])
+        client.storage.from_(BUCKET_NAME).remove([storage_path])
         logger.info(f"Storage'dan silindi: {storage_path}")
         return True
     except Exception as e:
