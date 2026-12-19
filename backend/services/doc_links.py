@@ -36,7 +36,9 @@ def resolve_download_url(db, mevzuat_adi, document_id=None) -> str:
             )
             if row:
                 doc_id = str(row.id)
-                _title_map[key] = doc_id   # sadece basarili lookup cache'lenir
+                _title_map[key] = doc_id
+            else:
+                print(f"[doc_links] eslesmedi: '{key}'")
         except Exception as e:
             print(f"doc_links cozumleme hatasi ({key}): {e}")
 
