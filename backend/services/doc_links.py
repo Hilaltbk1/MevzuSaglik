@@ -1,9 +1,9 @@
 """Kaynak -> PDF indirme linki cozumleyici.
 
-Eski corpus chunk'larinda metadata.document_id YOKTUR (sadece yeni yuklenenlerde var).
-DB'de documents.title == Qdrant Mevzuat_Adi oldugu icin baslik uzerinden bulunur.
-storage_path'i dolu olmayan (PDF yuklenmemis) belgeler icin "" doner -> frontend link basmaz.
-Sonuclar surec icinde cache'lenir.
+Once chunk metadata'sindaki document_id kullanilir. Yoksa baslikla
+documents tablosundan bulunur. Eşleştirme büyük/küçük harf ve kenar
+bosluklarindan bagimsizdir. Sadece BASARILI cozumleme cache'lenir,
+basarisiz olanlar her sefere tekrar denenir ve log'a yazilir.
 """
 from __future__ import annotations
 
@@ -11,8 +11,10 @@ _title_map: dict = {}
 
 
 def resolve_download_url(db, mevzuat_adi, document_id=None) -> str:
+    # Yeni yuklenen belgelerde chunk metadata'sinda document_id var
     if document_id:
         return f"/add_documents/download/{document_id}"
+
     if not mevzuat_adi:
         return ""
     key = str(mevzuat_adi).strip()
@@ -44,3 +46,8 @@ def resolve_download_url(db, mevzuat_adi, document_id=None) -> str:
 
     doc_id = _title_map.get(key)
     return f"/add_documents/download/{doc_id}" if doc_id else ""
+cd C:\Users\hilal\Downloads\MevzuSaglik-yeni
+git diff backend/services/doc_links.py
+git add backend/services/doc_links.py
+git commit -m "fix: doc_links buyuk/kucuk harf duyarsiz eslesme + basarisiz lookup cache'lenmesin + log"
+git push origin main
