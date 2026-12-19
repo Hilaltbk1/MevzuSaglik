@@ -1,7 +1,7 @@
 """Kaynak -> PDF indirme linki cozumleyici.
 
 Once chunk metadata'sindaki document_id kullanilir. Yoksa baslikla
-documents tablosundan bulunur. Eşleştirme büyük/küçük harf ve kenar
+documents tablosundan bulunur. Eslestirme buyuk/kucuk harf ve kenar
 bosluklarindan bagimsizdir. Sadece BASARILI cozumleme cache'lenir,
 basarisiz olanlar her sefere tekrar denenir ve log'a yazilir.
 """
@@ -46,8 +46,3 @@ def resolve_download_url(db, mevzuat_adi, document_id=None) -> str:
 
     doc_id = _title_map.get(key)
     return f"/add_documents/download/{doc_id}" if doc_id else ""
-cd C:\Users\hilal\Downloads\MevzuSaglik-yeni
-git diff backend/services/doc_links.py
-git add backend/services/doc_links.py
-git commit -m "fix: doc_links buyuk/kucuk harf duyarsiz eslesme + basarisiz lookup cache'lenmesin + log"
-git push origin main
