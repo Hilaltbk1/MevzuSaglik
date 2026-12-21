@@ -123,16 +123,7 @@ for static_path in ["frontend/build/static", "../frontend/build/static", "/app/f
 else:
     print("Static files dizini bulunamadı")
 
-# Test endpoint'i - API key gerektirmez
-@app.get("/test")
-def test_endpoint():
-    return {
-        "status": "ok",
-        "message": "Backend çalışıyor",
-        "cors_test": "Bu endpoint CORS için test edilebilir",
-        "collection_name": "mevzu_saglik_docs",  # Yeni kod kontrolü
-        "version": "2.0"  # Version kontrolü
-    }
+
 
 # API key test endpoint'i (geçici olarak comment out)
 # @app.get("/test-auth")
@@ -185,12 +176,5 @@ def catch_all(full_path: str):
 __all__ = ["app"]
 
 
-# Basit test endpoint'i (API key gerekmez)
-@app.post("/test-upload")
-async def test_upload():
-    return {
-        "status": "ok", 
-        "message": "Upload endpoint çalışıyor",
-        "timestamp": datetime.now().isoformat()
-    }
+
 

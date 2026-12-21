@@ -74,3 +74,4 @@ snapshot.json
 kategori_eslemesi.jsonnode_modules/
 .env
 .env.*
+supabase/.temp/

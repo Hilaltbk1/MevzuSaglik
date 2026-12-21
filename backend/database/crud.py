@@ -17,7 +17,7 @@ from backend.schemas import SessionModel, LogModel, PlanType
 from backend.schemas.message_model import MessageModel
 from backend.schemas.tenant_model import TenantModel
 
-COLLECTION_NAME = os.getenv("QDRANT_COLLECTION", "mevzu_saglik_docs")
+COLLECTION_NAME = os.getenv("QDRANT_COLLECTION", "mevzu_saglik_docs_v2")
 BATCH_SIZE      = 20
 
 
@@ -36,11 +36,19 @@ def _get_existing_files(client: QdrantClient) -> set:
             return existing
 
         logger.info(f"📚 Qdrant collection '{COLLECTION_NAME}' taranıyor...")
-        scroll_res, _ = client.scroll(
-            collection_name=COLLECTION_NAME,
-            limit=10000,
-            with_payload=True,
-        )
+        # Tum pointleri sayfa sayfa cek (15.9k+ chunk icin tek istek yetmez)
+        scroll_res = []
+        offset = None
+        while True:
+            points, offset = client.scroll(
+                collection_name=COLLECTION_NAME,
+                limit=256,
+                with_payload=True,
+                offset=offset,
+            )
+            scroll_res.extend(points)
+            if offset is None:
+                break
         logger.info(f"📦 Qdrant'tan {len(scroll_res)} point alındı")
 
         if len(scroll_res) == 0:

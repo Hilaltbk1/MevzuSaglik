@@ -1,11 +1,10 @@
 from __future__ import annotations
 import uuid as uuid_mod
 from typing import List
-
+import secrets, time
 from fastapi import APIRouter, File, Form, HTTPException, BackgroundTasks, UploadFile, Depends
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
-
 from backend.database.crud import upload_files_background, _get_qdrant_client, _get_existing_files
 from backend.database.db_setup import get_db
 from backend.dependencies.auth import get_current_tenant, get_current_user, require_admin
@@ -17,6 +16,15 @@ router = APIRouter(prefix="/add_documents", tags=["Dosya Yükleme İşlemleri"])
 
 MAX_FILE_SIZE       = 50 * 1024 * 1024  # 50MB
 upload_status_store: dict[str, dict] = {}
+
+UPLOAD_TTL_SECONDS = 3600  # 1 saatten eski gorev kayitlari temizlenir
+
+def _purge_stale_statuses():
+    now = time.time()
+    for tid in list(upload_status_store.keys()):
+        entry = upload_status_store.get(tid)
+        if now - entry.get("created_at", 0) > UPLOAD_TTL_SECONDS:
+            upload_status_store.pop(tid, None)
 
 
 @router.post("/add")
@@ -59,10 +67,13 @@ async def add_files(
         scope    = "private"
         owner_id = current_user.id
 
-    task_id = str(uuid_mod.uuid4())[:8]
+    _purge_stale_statuses()  # eski gorev kayitlarini supur
+
+    task_id = secrets.token_hex(16)  # 8 hex yerine 32 hex - tahmin edilemez
     upload_status_store[task_id] = {
         "status":  "processing",
         "message": f"{len(file_data)} dosya işleniyor...",
+        "created_at": time.time(),
     }
 
     background_tasks.add_task(
@@ -226,9 +237,9 @@ def _process_upload(
             db=db,
             extra_meta=extra_meta or {},
         )
-        upload_status_store[task_id] = {"status": "done", "message": result}
+        upload_status_store[task_id].update({"status": "done", "message": result})
     except Exception as e:
-        upload_status_store[task_id] = {"status": "error", "message": str(e)}
+        upload_status_store[task_id].update({"status": "error", "message": str(e)})
     finally:
         db.close()
 

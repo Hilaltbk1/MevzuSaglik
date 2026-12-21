@@ -23,6 +23,8 @@ from backend.schemas.metric_model import MetricEventModel
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
+import os
+COLLECTION_NAME = os.getenv("QDRANT_COLLECTION", "mevzu_saglik_docs_v2")
 
 # --- Tenant ---
 @router.post("/tenant/create")
@@ -208,7 +210,7 @@ async def reindex_document(
         for key in ("metadata.document_id", "document_id"):
             try:
                 client.delete(
-                    collection_name="mevzu_saglik_docs_v2",
+                    collection_name=COLLECTION_NAME,
                     points_selector=Filter(
                         must=[FieldCondition(key=key, match=MatchValue(value=str(doc.id)))]
                     ),
@@ -349,7 +351,7 @@ def delete_document(
         for key in ("metadata.document_id", "document_id"):
             try:
                 client.delete(
-                    collection_name="mevzu_saglik_docs_v2",
+                    collection_name=COLLECTION_NAME,
                     points_selector=Filter(
                         must=[FieldCondition(key=key, match=MatchValue(value=str(doc.id)))]
                     ),

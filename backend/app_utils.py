@@ -12,8 +12,16 @@ from backend.llm_client import llm_client
 from backend.routers import search, history, session_router, admin, add_documents, billing, health, auth_router, system
 from backend.routers.two_factor import router as two_factor_router
 from backend.schemas.metric_model import MetricEventModel  # noqa: F401
-# Limiter nesnesi oluştur
-limiter = Limiter(key_func=get_remote_address)
+
+# Proxy (Cloudflare Worker / HF) arkasinda gercek istemci IP'sini al
+def get_real_client_ip(request: Request) -> str:
+    xff = request.headers.get("X-Forwarded-For")
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+# Limiter nesnesi olustur
+limiter = Limiter(key_func=get_real_client_ip)
 
 def create_app() -> FastAPI:
     app = FastAPI(title="MevzuSaglik")

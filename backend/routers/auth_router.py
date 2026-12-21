@@ -9,7 +9,8 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 from sqlalchemy.orm import Session
 from passlib.context import CryptContext
-
+import hashlib
+from datetime import datetime, timezone, timedelta
 from backend.database import crud, timeutil
 from backend.database.db_setup import get_db
 from backend.dependencies.auth import get_current_user
@@ -218,9 +219,10 @@ async def forgot_password(request: Request, db: Session = Depends(get_db)):
 
         user = db.query(UserModel).filter(UserModel.email == email).first()
         if user:
-            token                    = secrets.token_hex(6).upper()
-            user.reset_token         = token
-            user.reset_token_expires = datetime.now() + timedelta(minutes=30)
+            token = secrets.token_hex(6).upper()
+            # DB'ye hash gider, gercek kod SADECE e-postaya
+            user.reset_token = hashlib.sha256(token.encode()).hexdigest()
+            user.reset_token_expires = datetime.now(timezone.utc) + timedelta(minutes=30)
             db.commit()
 
             email_sent = send_reset_email(email, token)
@@ -250,16 +252,15 @@ async def reset_password(request: Request, db: Session = Depends(get_db)):
 
     validate_password(new_password)
 
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
     user = db.query(UserModel).filter(UserModel.email == email).first()
-    if not user or user.reset_token != token:
+    if not user or user.reset_token != token_hash:
         raise HTTPException(status_code=400, detail="Geçersiz veya süresi dolmuş kod.")
 
-    if user.reset_token_expires < datetime.now():
-        raise HTTPException(status_code=400, detail="Kodun süresi dolmuş. Lütfen tekrar talep edin.")
-
-    user.password_hash       = get_password_hash(new_password)
-    user.reset_token         = None
-    user.reset_token_expires = None
+    if user.reset_token_expires < datetime.now(timezone.utc):
+        user.password_hash       = get_password_hash(new_password)
+        user.reset_token         = None
+        user.reset_token_expires = None
     db.commit()
 
     return {"message": "Parola başarıyla güncellendi."}
