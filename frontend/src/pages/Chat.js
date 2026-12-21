@@ -565,9 +565,9 @@ export function Chat() {
                                         rel="noopener noreferrer"
                                         className="text-[var(--burgundy)] underline underline-offset-2 hover:opacity-80 cursor-pointer"
                                       >
-                                        {s.title}
-                                        {s.article ? " · " + s.article : ""}
-                                      </a>
+                                      {s.title}
+                                      {s.article && !s.title.includes(s.article) ? " · " + s.article : ""}
+                                    </a>
                                       ) : (
                                         <span className="text-[var(--ink)]">
                                           {s.title}
