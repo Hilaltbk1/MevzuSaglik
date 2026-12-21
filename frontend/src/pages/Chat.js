@@ -552,19 +552,22 @@ export function Chat() {
                                     <li key={i} className="text-sm">
                                      {s.url ? (
                                         <a
-                                          href={s.url}
-                                          onClick={async (e) => {
-                                            e.preventDefault();
-                                            try {
-                                              await documentAPI.openPdf(s.url);
-                                            } catch (err) {
-                                              toast.error(err.message || "PDF açılamadı");
-                                            }
-                                          }}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="text-[var(--burgundy)] underline underline-offset-2 hover:opacity-80"
-                                        ></a>
+                                        href={s.url}
+                                        onClick={async (e) => {
+                                          e.preventDefault();
+                                          try {
+                                            await documentAPI.openPdf(s.url);
+                                          } catch (err) {
+                                            toast.error(err.message || "PDF açılamadı");
+                                          }
+                                        }}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-[var(--burgundy)] underline underline-offset-2 hover:opacity-80 cursor-pointer"
+                                      >
+                                        {s.title}
+                                        {s.article ? " · " + s.article : ""}
+                                      </a>
                                       ) : (
                                         <span className="text-[var(--ink)]">
                                           {s.title}

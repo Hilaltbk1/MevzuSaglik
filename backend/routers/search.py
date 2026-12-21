@@ -1,8 +1,6 @@
 from __future__ import annotations
 import json
 import traceback
-from datetime import time
-
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
@@ -110,6 +108,9 @@ def chat(
     if not session:
         raise HTTPException(status_code=404, detail="Oturum bulunamadı")
 
+    if session.tenant_id != current_user.tenant_id or session.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Bu oturuma erişim yetkiniz yok.")
+
     log_metric(user_id=current_user.id, tenant_id=current_user.tenant_id, event_type="chat")
     try:
         # Onceki mesajlardan sohbet gecmisi kur
@@ -182,6 +183,9 @@ def chat_stream(
     if not session:
         raise HTTPException(status_code=404, detail="Oturum bulunamadı")
 
+    if session.tenant_id != current_user.tenant_id or session.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Bu oturuma erişim yetkiniz yok.")
+
     # Onceki mesajlardan sohbet gecmisi kur
     past = crud.read_messages_by_session(db, session.id)
     chat_history = []
@@ -193,6 +197,9 @@ def chat_stream(
 
     def event_gen():
         full_answer = []
+        ai_msg = None          # YENI
+        last_save = time.time()  # YENI
+
         try:
             container = retrieval_chain()
             for piece in container.full_chain.stream({
@@ -218,13 +225,26 @@ def chat_stream(
                 text = piece.get("text", "") if isinstance(piece, dict) else str(piece)
                 if text:
                     full_answer.append(text)
+                    if ai_msg is None:
+                        ai_msg = crud.create_message(db, session.id, text, "ai")
+                        db.commit()
+                        last_save = time.time()
+                    elif time.time() - last_save > 5:
+                        crud.update_message(db, ai_msg.id, "".join(full_answer))
+                        db.commit()
+                        last_save = time.time()
                     yield json.dumps({"type": "chunk", "text": text}, ensure_ascii=False) + "\n"
-
-            answer = "".join(full_answer)
 
             # Kalici kayit: kullanici mesaji + cevap
             crud.create_message(db, session.id, user_input, "human")
-            crud.create_message(db, session.id, answer, "ai")
+
+            answer = "".join(full_answer)
+
+            # Kalici kayit: cevabin son hali
+            if ai_msg is not None:
+                crud.update_message(db, ai_msg.id, answer)
+            else:
+                crud.create_message(db, session.id, answer, "ai")
             log_metric(
                 user_id=current_user.id,
                 tenant_id=current_user.tenant_id,
@@ -241,6 +261,9 @@ def chat_stream(
             logger.error(f"Stream hatası: {traceback.format_exc()}")
             yield json.dumps({"type": "error", "detail": "sunucu"}, ensure_ascii=False) + "\n"
 
+    # Soruyu stream baslamadan kaydet: baglanti kopsa da soru kaybolmasin
+    crud.create_message(db, session.id, user_input, "human")
+    db.commit()
     return StreamingResponse(
         event_gen(),
         media_type="application/x-ndjson",

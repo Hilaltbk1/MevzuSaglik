@@ -150,9 +150,16 @@ def catch_all(full_path: str):
         raise HTTPException(status_code=404, detail="Not found")
 
     # Önce dosyanın kendisi var mi (build asset'leri, favicon vs.)
-    candidate = os.path.join("frontend", "build", full_path)
-    if os.path.isfile(candidate):
-        return FileResponse(candidate)
+    # Gizli dosyalara ve dizin_disi yollara izin verme (path traversal + .git/.env taramalari)
+    if ".." in full_path or any(part.startswith(".") for part in full_path.split("/")):
+        raise HTTPException(status_code=404, detail="Not found")
+
+    # Once dosyanin kendisi var mi (build asset'leri, favicon vs.)
+    base = os.path.realpath(os.path.join("frontend", "build"))
+    candidate = os.path.realpath(os.path.join(base, full_path))
+    if candidate == base or candidate.startswith(base + os.sep):
+        if os.path.isfile(candidate):
+            return FileResponse(candidate)
 
     # Yoksa React'e ver (SPA - ic router'lar React tarafinda cozulur)
     try:

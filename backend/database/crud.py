@@ -372,6 +372,11 @@ def create_message(db: Session, session_id: int, content: str, sender_type: str)
     db.refresh(msg)
     return msg
 
+def update_message(db: Session, message_id: int, content: str) -> None:
+    msg = db.query(MessageModel).filter_by(id=message_id).first()
+    if msg:
+        msg.content = content
+        db.commit()
 
 def create_session(db: Session, user_name: str, tenant_id: int, user_id: int = None) -> SessionModel:
     s = SessionModel(
