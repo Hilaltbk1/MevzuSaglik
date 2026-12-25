@@ -518,8 +518,7 @@ export function Chat() {
                 {sessions.map((session) => (
                   <button
                     key={session.session_uuid}
-                    onClick={() => { setCurrentSessionId(session.session_uuid); setMobileSidebarOpen(false); }}
-                    try { localStorage.setItem("mevzusahlik_acik_sohbet", session.session_uuid) } catch {}
+                    onClick={() => { setCurrentSessionId(session.session_uuid); setMobileSidebarOpen(false); try { localStorage.setItem("mevzusahlik_acik_sohbet", session.session_uuid); } catch {} }}
                     className={`w-full rounded-lg border p-3 text-left transition-all ${
                       currentSessionId === session.session_uuid
                         ? "border-[var(--burgundy)] bg-[var(--burgundy)]/5"
@@ -638,8 +637,7 @@ export function Chat() {
                       {sessions.map((session) => (
                         <button
                           key={session.session_uuid}
-                          onClick={() => { setCurrentSessionId(session.session_uuid); setMobileSidebarOpen(false); }}
-                    try { localStorage.setItem("mevzusahlik_acik_sohbet", session.session_uuid) } catch {}
+                    onClick={() => { setCurrentSessionId(session.session_uuid); setMobileSidebarOpen(false); try { localStorage.setItem("mevzusahlik_acik_sohbet", session.session_uuid); } catch {} }}
                           className={`w-full rounded-lg border p-3 text-left transition-all ${
                             currentSessionId === session.session_uuid
                               ? "border-[var(--burgundy)] bg-[var(--burgundy)]/5"
