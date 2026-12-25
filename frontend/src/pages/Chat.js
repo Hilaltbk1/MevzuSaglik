@@ -11,6 +11,7 @@ import {
   Send,
   Upload,
   Loader2,
+  Shield,
   Clock,
   FileText,
   PanelLeft,
@@ -30,7 +31,7 @@ export function Chat() {
   // States
   const [sessions, setSessions] = useState([]);
   const [currentSessionId, setCurrentSessionId] = useState(() => {
-    try { return localStorage.getItem("mevzusahlik_acik_sohbet"); } catch { return null; }
+    try { return null; } catch { return null; }
   });
   const [messages, setMessages] = useState([]);
   const [inputMessage, setInputMessage] = useState("");
@@ -103,11 +104,9 @@ export function Chat() {
       const data = await sessionAPI.getSessions();
       setSessions(data || []);
 
-      // Auto-select first session or create new one
+      // Liste yuklenir ama hicbir sohbet otomatik acilmaz
       if (data && data.length > 0) {
-        const sakli = (() => { try { return localStorage.getItem("mevzusahlik_acik_sohbet"); } catch { return null; } })();
-        const hedef = (sakli && data.some((s) => s.session_uuid === sakli)) ? sakli : data[0].session_uuid;
-        setCurrentSessionId(hedef);
+    try { return null; } catch { return null; }
       } else {
         await handleNewSession();
       }
@@ -198,7 +197,22 @@ export function Chat() {
   const handleSendMessage = async (e) => {
     e.preventDefault();
 
-    if (!inputMessage.trim() || !currentSessionId) return;
+    if (!inputMessage.trim()) return;
+    let aktifSessionId = currentSessionId;
+    if (!currentSessionId) {
+      try {
+        const yeni = await sessionAPI.createSession(user?.userName);
+        aktifSessionId = yeni.session_uuid;
+        setCurrentSessionId(yeni.session_uuid);
+        try { localStorage.setItem("mevzusahlik_acik_sohbet", yeni.session_uuid); } catch {}
+        const guncel = await sessionAPI.getSessions();
+        setSessions(guncel || []);
+      } catch (err) {
+        console.error("Sohbet olusturulamadi:", err);
+        toast.error("Sohbet baslatilamadi");
+        return;
+      }
+    }
 
     const userMessage = inputMessage.trim();
     setInputMessage("");
@@ -210,7 +224,7 @@ export function Chat() {
       await chatAPI.streamMessage(
         userMessage,
         user?.userName,
-        currentSessionId,
+        aktifSessionId,
         (text) => {
           // Her parca geldiginde son mesaja ekle
           setMessages((prev) => {
@@ -349,7 +363,7 @@ export function Chat() {
   // Handle logout
   const handleLogout = async () => {
     await logout();
-    navigate("/login");
+    navigate("/");
   };
 
   // Get plan badge
@@ -406,10 +420,13 @@ export function Chat() {
               <h1 className="font-logo text-2xl text-[var(--ink)]">
                 Mevzu<span className="gold-text">Sağlık</span>
               </h1>
-              <div className="hidden sm:flex items-center gap-2 text-sm text-[#4C4C54]">
-                <span>·</span>
-                <span>
-                  <span className="font-semibold text-[var(--ink)]">{user?.userName}</span>
+              <div className="hidden sm:flex items-center gap-3 text-sm text-[#4C4C54]">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--burgundy)] text-sm font-bold text-white shadow-sm">
+                  {(user?.userName || "?").charAt(0).toUpperCase()}
+                </span>
+                <span className="leading-tight">
+                  <span className="block text-[11px] font-medium uppercase tracking-wide text-[#6C6C74]">Hoş geldin</span>
+                  <span className="block text-[15px] font-bold text-[var(--ink)]">{user?.userName}</span>
                 </span>
               </div>
             </div>
@@ -417,6 +434,15 @@ export function Chat() {
               <span className={`rounded-full px-3 py-1 text-xs font-semibold ${badge.color}`}>
                 {badge.label}
               </span>
+              {(user?.role === "admin" || user?.isAdmin || user?.is_admin) && (
+                <button
+                  onClick={() => navigate("/admin?tab=documents")}
+                  className="flex items-center gap-2 rounded-full border border-[var(--burgundy)]/40 bg-[var(--burgundy)]/10 px-4 py-2 text-sm font-semibold text-[var(--burgundy)] transition-all hover:bg-[var(--burgundy)] hover:text-white"
+                >
+                  <Shield size={16} />
+                  <span className="hidden sm:inline">Admin Paneli</span>
+                </button>
+              )}
               <button
                 onClick={handleLogout}
                 className="flex items-center gap-2 rounded-full border border-[var(--hairline)] bg-white px-4 py-2 text-sm font-medium text-[var(--ink)] transition-all hover:border-[var(--burgundy)] hover:text-[var(--burgundy)]"
@@ -440,7 +466,6 @@ export function Chat() {
         >
           <div className="flex w-80 flex-col h-full">
             <div className="flex items-center justify-between px-4 pt-4">
-              <span className="text-sm font-semibold text-[var(--ink)]">Sohbetler</span>
               <button
                 onClick={() => setSidebarOpen(false)}
                 className="rounded-full border border-[var(--hairline)] bg-white p-1.5 text-[var(--ink)] transition-all hover:border-[var(--burgundy)] hover:text-[var(--burgundy)]"
@@ -567,7 +592,6 @@ export function Chat() {
                 className="fixed inset-y-0 left-0 z-50 flex w-80 max-w-[85vw] flex-col border-r border-[var(--hairline)] bg-white md:hidden"
               >
                 <div className="flex items-center justify-between px-4 pt-4">
-                  <span className="text-sm font-semibold text-[var(--ink)]">Sohbetler</span>
                   <button
                     onClick={() => setMobileSidebarOpen(false)}
                     className="rounded-full border border-[var(--hairline)] bg-white p-1.5 text-[var(--ink)] transition-all hover:border-[var(--burgundy)] hover:text-[var(--burgundy)]"
@@ -669,7 +693,7 @@ export function Chat() {
         </AnimatePresence>
 
         {/* Chat Area */}
-        <div className="flex flex-1 flex-col">
+        <div className="flex flex-1 flex-col min-w-0">
           {/* Messages */}
           <div className="flex-1 overflow-y-auto px-6 py-6">
             {isLoading ? (
@@ -776,19 +800,18 @@ export function Chat() {
 
           {/* Input Area */}
           <div className="border-t border-[var(--hairline)] bg-white/70 px-6 py-4 backdrop-blur-md">
-            <form onSubmit={handleSendMessage} className="mx-auto max-w-4xl">
+            <form onSubmit={handleSendMessage} className="w-full">
               <div className="flex gap-3">
                 <input
                   type="text"
                   value={inputMessage}
                   onChange={(e) => setInputMessage(e.target.value)}
                   placeholder="Mevzuat sorunuzu yazın..."
-                  disabled={isSending || !currentSessionId}
+                  disabled={isSending}
                   className="flex-1 rounded-xl border border-[var(--hairline)] bg-white px-5 py-3.5 text-[15px] text-[var(--ink)] outline-none transition-all placeholder:text-[#6C6C74] focus:border-[var(--burgundy)] focus:ring-2 focus:ring-[var(--burgundy)]/20 disabled:cursor-not-allowed disabled:opacity-50"
                 />
                 <button
-                  type="submit"
-                  disabled={isSending || !inputMessage.trim() || !currentSessionId}
+                  disabled={isSending || !inputMessage.trim()}
                   className="btn-navy flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSending ? (

@@ -12,6 +12,7 @@ export const AuthProvider = ({ children }) => {
     const token = localStorage.getItem("access_token");
     const userName = localStorage.getItem("user_name");
     const userPlan = localStorage.getItem("user_plan");
+    const userRole = localStorage.getItem("user_role");
 
     if (token && userName) {
       // Once yereldeki bilgiyi goster, sonra tokeni gercekten dogrula;
@@ -19,10 +20,11 @@ export const AuthProvider = ({ children }) => {
       setUser({
         userName: userName,
         plan: userPlan || "free",
+        role: userRole || "user",
       });
       authAPI.me().then((me) => {
         if (!me) return;
-        setUser({ userName: me.username || userName, plan: userPlan || "free" });
+        setUser({ userName: me.username || userName, plan: userPlan || "free", role: me.role || userRole || "user" });
       }).catch(() => {
         localStorage.removeItem("access_token");
         localStorage.removeItem("api_key");
@@ -46,6 +48,7 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem("access_token", data.access_token);
       localStorage.setItem("api_key", data.api_key || "");
       localStorage.setItem("user_name", data.user_name || username);
+      if (data.role) localStorage.setItem("user_role", data.role);
 
       // Kullanıcı planını al
       let plan = "free";
@@ -60,6 +63,7 @@ export const AuthProvider = ({ children }) => {
       setUser({
         userName: data.user_name || username,
         plan: plan,
+        role: data.role || "user",
         sessionUuid: data.session_uuid,
       });
 
