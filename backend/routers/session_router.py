@@ -3,9 +3,8 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, Request
 from slowapi import Limiter
 from slowapi.util import get_remote_address
-from sqlalchemy import func
 from sqlalchemy.orm import Session
-
+from sqlalchemy import func, distinct
 from backend.database import crud
 from backend.database.db_setup import get_db
 from backend.dependencies.auth import get_current_user, PLAN_LIMITS
@@ -45,17 +44,46 @@ def get_user_sessions_api(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    """Token'daki kullanıcıya ait oturumları döndürür. URL'de user_name yok."""
-    sessions = crud.read_user_sessions(db, user_id=current_user.id)
+    # Sadece son 50 oturumu çek (eskiden limitsizdi, herkesin tüm mesajlarıyla)
+    sessions = (
+        db.query(SessionModel)
+        .filter(SessionModel.user_id == current_user.id)
+        .order_by(SessionModel.created_at.desc())
+        .limit(50)
+        .all()
+    )
+    if not sessions:
+        return []
+
+    # Her oturumun ilk "human" mesajını SQL'de tek sorguda çek
+    # (eskiden her oturumun tüm mesajları çekilip Python'da aranıyordu)
+    first_ids = (
+        db.query(MessageModel.session_id, func.min(MessageModel.id).label("mid"))
+        .filter(
+            MessageModel.session_id.in_([s.id for s in sessions]),
+            MessageModel.sender_type == "human",
+        )
+        .group_by(MessageModel.session_id)
+        .subquery()
+    )
+    first_content = dict(
+        db.query(MessageModel.session_id, MessageModel.content)
+        .join(first_ids, MessageModel.id == first_ids.c.mid)
+        .all()
+    )
+    # Mesajı hiç olmayan oturumları eski davranış gibi listeden çıkar
+    has_message = set(
+        r[0]
+        for r in db.query(distinct(MessageModel.session_id))
+        .filter(MessageModel.session_id.in_([s.id for s in sessions]))
+        .all()
+    )
+
     result = []
     for s in sessions:
-        if not s.messages:
+        if s.id not in has_message:
             continue
-        content_obj = next(
-            (m.content for m in s.messages if m.sender_type == "human"),
-            "Yeni Sohbet",
-        )
-        first_message = str(content_obj)
+        first_message = str(first_content.get(s.id) or "Yeni Sohbet")
         title = f"{first_message[:30]}..." if len(first_message) > 30 else first_message
         result.append(
             {
