@@ -45,14 +45,18 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const url = error.config?.url || "";
+    const isAuthCall = url.includes("/auth/login") || url.includes("/auth/2fa/login") || url.includes("/auth/register");
+    // Login/register sirasinda gelen 401 oturumu silmez; gercek oturum bitiminde girise donus adresiyle yonlendir
+    if (error.response?.status === 401 && !isAuthCall) {
       localStorage.removeItem("access_token");
       localStorage.removeItem("api_key");
       localStorage.removeItem("user_name");
-
-      window.location.href = "/login";
+      localStorage.removeItem("user_plan");
+      const next = window.location.pathname + window.location.search + window.location.hash;
+      const back = next && next !== "/login" ? ("?next=" + encodeURIComponent(next)) : "";
+      if (!window.location.pathname.startsWith("/login")) window.location.href = "/login" + back;
     }
-
     return Promise.reject(error);
   }
 );
@@ -103,6 +107,12 @@ export const authAPI = {
     const response = await api.get("/session/user_plan");
 
     return response.data?.plan || "free";
+  },
+
+  // Oturum/token dogrulama (yenilemede bozuk tokeni yakalamak icin)
+  me: async () => {
+    const response = await api.get("/auth/me");
+    return response.data;
   },
 };
 

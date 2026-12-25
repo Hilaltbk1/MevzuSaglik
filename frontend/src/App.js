@@ -38,7 +38,9 @@ function ProtectedRoute({ children }) {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    const next = window.location.pathname + window.location.search + window.location.hash;
+    const back = next && next !== "/login" ? ("?next=" + encodeURIComponent(next)) : "";
+    return <Navigate to={"/login" + back} replace />;
   }
 
   return children;
@@ -65,7 +67,11 @@ function AppRoutes() {
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-        <Route path="/admin" element={<Admin />} />
+        <Route path="/admin" element={
+          <ProtectedRoute>
+            <Admin />
+          </ProtectedRoute>
+        } />
         <Route path="/kvkk" element={<Kvkk />} />
         <Route path="/gizlilik" element={<Gizlilik />} />
         <Route path="/kullanim-sartlari" element={<KullanimSartlari />} />

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   ArrowLeft, RefreshCw, Trash2, FileText, Users, BarChart3,
@@ -9,7 +9,9 @@ import api from "@/lib/api";
 
 function Admin() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState("metrics"); // metrics | documents | users
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = ["metrics", "documents", "users"].includes(searchParams.get("tab")) ? searchParams.get("tab") : "metrics";
+  const setTab = (t) => setSearchParams((prev) => { const p = new URLSearchParams(prev); if (t === "metrics") p.delete("tab"); else p.set("tab", t); return p; }, { replace: true });
   const [metrics, setMetrics] = useState(null);
   const [documents, setDocuments] = useState([]);
   const [users, setUsers] = useState([]);

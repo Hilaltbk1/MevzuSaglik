@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -10,6 +10,8 @@ const EASE = [0.16, 1, 0.3, 1];
 
 export function Login() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const nextPath = searchParams.get("next");
   const { login } = useAuth();
   const [formData, setFormData] = useState({
     username: "",
@@ -41,7 +43,12 @@ export function Login() {
         toast.success("Giriş başarılı! Yönlendiriliyorsunuz...");
         const role = result.data?.role;
         setTimeout(() => {
-          navigate(role === "admin" ? "/admin" : "/chat");
+          // Oturum dusup girise donulmustu ise once kaldigin sayfaya don
+          if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")) {
+            navigate(nextPath, { replace: true });
+          } else {
+            navigate(role === "admin" ? "/admin?tab=documents" : "/chat", { replace: true });
+          }
         }, 500);
       } else {
         toast.error(result.error || "Giriş başarısız");

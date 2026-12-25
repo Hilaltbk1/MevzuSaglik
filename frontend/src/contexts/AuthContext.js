@@ -14,9 +14,21 @@ export const AuthProvider = ({ children }) => {
     const userPlan = localStorage.getItem("user_plan");
 
     if (token && userName) {
+      // Once yereldeki bilgiyi goster, sonra tokeni gercekten dogrula;
+      // bozuk/eski token yarim oturum birakir, o yuzden hata durumunda temizle.
       setUser({
         userName: userName,
         plan: userPlan || "free",
+      });
+      authAPI.me().then((me) => {
+        if (!me) return;
+        setUser({ userName: me.username || userName, plan: userPlan || "free" });
+      }).catch(() => {
+        localStorage.removeItem("access_token");
+        localStorage.removeItem("api_key");
+        localStorage.removeItem("user_name");
+        localStorage.removeItem("user_plan");
+        setUser(null);
       });
     }
     setLoading(false);

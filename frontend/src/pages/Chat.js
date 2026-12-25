@@ -29,7 +29,9 @@ export function Chat() {
 
   // States
   const [sessions, setSessions] = useState([]);
-  const [currentSessionId, setCurrentSessionId] = useState(null);
+  const [currentSessionId, setCurrentSessionId] = useState(() => {
+    try { return localStorage.getItem("mevzusahlik_acik_sohbet"); } catch { return null; }
+  });
   const [messages, setMessages] = useState([]);
   const [inputMessage, setInputMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -103,7 +105,9 @@ export function Chat() {
 
       // Auto-select first session or create new one
       if (data && data.length > 0) {
-        setCurrentSessionId(data[0].session_uuid);
+        const sakli = (() => { try { return localStorage.getItem("mevzusahlik_acik_sohbet"); } catch { return null; } })();
+        const hedef = (sakli && data.some((s) => s.session_uuid === sakli)) ? sakli : data[0].session_uuid;
+        setCurrentSessionId(hedef);
       } else {
         await handleNewSession();
       }
@@ -175,6 +179,7 @@ export function Chat() {
       const newSessionId = data.session_uuid;
 
       setCurrentSessionId(newSessionId);
+      try { localStorage.setItem("mevzusahlik_acik_sohbet", newSessionId); } catch {}
       setMessages([]);
 
       // Reload sessions list (don't auto-select, keep current)
@@ -514,6 +519,7 @@ export function Chat() {
                   <button
                     key={session.session_uuid}
                     onClick={() => { setCurrentSessionId(session.session_uuid); setMobileSidebarOpen(false); }}
+                    try { localStorage.setItem("mevzusahlik_acik_sohbet", session.session_uuid) } catch {}
                     className={`w-full rounded-lg border p-3 text-left transition-all ${
                       currentSessionId === session.session_uuid
                         ? "border-[var(--burgundy)] bg-[var(--burgundy)]/5"
@@ -633,6 +639,7 @@ export function Chat() {
                         <button
                           key={session.session_uuid}
                           onClick={() => { setCurrentSessionId(session.session_uuid); setMobileSidebarOpen(false); }}
+                    try { localStorage.setItem("mevzusahlik_acik_sohbet", session.session_uuid) } catch {}
                           className={`w-full rounded-lg border p-3 text-left transition-all ${
                             currentSessionId === session.session_uuid
                               ? "border-[var(--burgundy)] bg-[var(--burgundy)]/5"
