@@ -20,6 +20,7 @@ import { Register } from "@/pages/Register";
 import { Kvkk } from "@/pages/Kvkk";
 import { Gizlilik } from "@/pages/Privacy";
 import { KullanimSartlari } from "@/pages/TermsOfUse";
+import { NotFound } from "@/pages/NotFound";
 import Admin from "@/pages/Admin";
 // Protected Route Component
 function ProtectedRoute({ children }) {
@@ -76,7 +77,7 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
       <Toaster position="bottom-center" />
     </>
