@@ -17,6 +17,9 @@ import { Landing } from "@/pages/Landing";
 import { Login } from "@/pages/Login";
 import { Chat } from "@/pages/Chat";
 import { Register } from "@/pages/Register";
+import { Kvkk } from "@/pages/Kvkk";
+import { Gizlilik } from "@/pages/Privacy";
+import { KullanimSartlari } from "@/pages/TermsOfUse";
 import Admin from "@/pages/Admin";
 // Protected Route Component
 function ProtectedRoute({ children }) {
@@ -62,6 +65,9 @@ function AppRoutes() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/admin" element={<Admin />} />
+        <Route path="/kvkk" element={<Kvkk />} />
+        <Route path="/gizlilik" element={<Gizlilik />} />
+        <Route path="/kullanim-sartlari" element={<KullanimSartlari />} />
         <Route
           path="/chat"
           element={

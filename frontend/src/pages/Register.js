@@ -17,6 +17,7 @@ export function Register() {
     password: "",
     password2: "",
   });
+  const [agreed, setAgreed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e) => {
@@ -28,6 +29,10 @@ export function Register() {
     }
     if (formData.password !== formData.password2) {
       toast.error("Parolalar eşleşmiyor");
+      return;
+    }
+    if (!agreed) {
+      toast.error("Devam etmek için KVKK Aydınlatma Metni ve Kullanım Şartları'nı kabul edin");
       return;
     }
 
@@ -146,6 +151,24 @@ export function Register() {
                   className="w-full rounded-xl border border-[var(--hairline)] bg-white px-4 py-3.5 text-[15px] text-[var(--ink)] outline-none transition-all placeholder:text-[#6C6C74] focus:border-[var(--burgundy)] focus:ring-2 focus:ring-[var(--burgundy)]/20 disabled:cursor-not-allowed disabled:opacity-50"
                   required />
               </div>
+
+              <label className="flex items-start gap-3 text-sm text-[#4C4C54] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                  disabled={isLoading}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#8A2432]"
+                />
+                <span>
+                  <Link to="/kvkk" target="_blank" rel="noreferrer" className="font-semibold text-[var(--burgundy)] underline">KVKK Aydınlatma Metni</Link>
+                  {" "}ve{" "}
+                  <Link to="/kullanim-sartlari" target="_blank" rel="noreferrer" className="font-semibold text-[var(--burgundy)] underline">Kullanım Şartları</Link>
+                  {" "}ile{" "}
+                  <Link to="/gizlilik" target="_blank" rel="noreferrer" className="font-semibold text-[var(--burgundy)] underline">Gizlilik Politikası</Link>
+                  'nı okudum, kabul ediyorum.
+                </span>
+              </label>
 
               <button type="submit" disabled={isLoading}
                 className="btn-navy w-full group relative h-[52px] text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-60">

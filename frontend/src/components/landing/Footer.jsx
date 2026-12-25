@@ -1,4 +1,5 @@
 import { ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Logo } from "./Logo";
 import { Reveal } from "./Reveal";
 import { demo } from "./demo";
@@ -6,8 +7,9 @@ import { demo } from "./demo";
 const COLS = [
   ["Ürün", [["Özellikler", "#ozellikler"], ["Nasıl Çalışır", "#nasil-calisir"], ["Fiyatlar", "#fiyatlar"]]],
   ["Şirket", [["Mevzu Sağlık", "#top"], ["İletişim", "#top"]]],
-  ["Yasal", [["Gizlilik", "#top"], ["KVKK", "#top"]]],
 ];
+
+const LEGAL_COL = ["Yasal", [["KVKK Aydınlatma", "/kvkk"], ["Gizlilik", "/gizlilik"], ["Kullanım Şartları", "/kullanim-sartlari"]]];
 
 export const FinalCta = () => (
   <section data-testid="final-cta-section" className="relative py-28 text-center lg:py-40">
@@ -37,6 +39,16 @@ export const Footer = () => (
             </ul>
           </div>
         ))}
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.28em] text-[#D08A97]">{LEGAL_COL[0]}</p>
+          <ul className="mt-5 space-y-3">
+            {LEGAL_COL[1].map(([l, to]) => (
+              <li key={l}>
+                <Link to={to} data-testid={`footer-link-${l.toLowerCase().replace(/\s/g, "-")}`} className="link-underline text-sm text-[#E4E4E7]">{l}</Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
       <div className="mt-14 rounded-2xl border border-white/10 px-5 py-4 text-sm text-[#D4D4D8]">MevzuSağlık yapay zeka hatalar yapabilir. Kritik kararlar için uzman görüşü alın.</div>
       <div className="mt-8 flex flex-col justify-between gap-3 text-xs text-[#A1A1AA] sm:flex-row">
