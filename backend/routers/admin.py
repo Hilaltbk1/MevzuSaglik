@@ -1,5 +1,5 @@
 from __future__ import annotations
-
+import time
 import glob
 import json
 import secrets
@@ -230,11 +230,12 @@ async def reindex_document(
         content = await f.read()
         file_data.append({"filename": f.filename or doc.title, "content": content})
 
-    task_id = secrets.token_hex(4)
+    task_id = secrets.token_hex(16)
     upload_status_store[task_id] = {
         "status": "processing",
         "message": f"Reindex: {doc.title}",
         "document_id": str(doc.id),
+        "created_at": time.time(),
     }
 
     # Upload yeni Document satırı açar. Reindex için eski kaydı 'deleted'

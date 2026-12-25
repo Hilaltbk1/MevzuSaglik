@@ -196,17 +196,20 @@ def chat_stream(
     log_metric(user_id=current_user.id, tenant_id=current_user.tenant_id, event_type="chat")
 
     def event_gen():
+
         full_answer = []
-        ai_msg = None          # YENI
+        ai_msg = None  # YENI
         last_save = time.time()  # YENI
 
         try:
             container = retrieval_chain()
+
             for piece in container.full_chain.stream({
                 "input": user_input,
                 "chat_history": chat_history,
                 "current_user_id": current_user.id,
             }):
+
                 # stream artik sozluk donduruyor: once sources, sonra chunk'lar
                 if isinstance(piece, dict) and piece.get("type") == "sources":
 
@@ -220,24 +223,28 @@ def chat_stream(
                                 s.get("mevzuat_adi") or s.get("title"),
                                 s.get("document_id"),
                             )
+
                     yield json.dumps(piece, ensure_ascii=False) + "\n"
                     continue
+
                 text = piece.get("text", "") if isinstance(piece, dict) else str(piece)
+
                 if text:
                     full_answer.append(text)
+
                     if ai_msg is None:
                         ai_msg = crud.create_message(db, session.id, text, "ai")
                         db.commit()
                         last_save = time.time()
+
                     elif time.time() - last_save > 5:
                         crud.update_message(db, ai_msg.id, "".join(full_answer))
                         db.commit()
                         last_save = time.time()
+
                     yield json.dumps({"type": "chunk", "text": text}, ensure_ascii=False) + "\n"
 
-            # Kalici kayit: kullanici mesaji + cevap
-            crud.create_message(db, session.id, user_input, "human")
-
+            # Kalici kayit: cevap
             answer = "".join(full_answer)
 
             # Kalici kayit: cevabin son hali
@@ -245,6 +252,7 @@ def chat_stream(
                 crud.update_message(db, ai_msg.id, answer)
             else:
                 crud.create_message(db, session.id, answer, "ai")
+
             log_metric(
                 user_id=current_user.id,
                 tenant_id=current_user.tenant_id,
@@ -252,11 +260,14 @@ def chat_stream(
                 success=True,
                 latency_ms=int((time.time() - start) * 1000),
             )
+
             db.commit()
             yield json.dumps({"type": "done"}) + "\n"
+
         except ResourceExhausted:
             logger.warning("⚠️ Kota hatasi stream sirasinda")
             yield json.dumps({"type": "error", "detail": "kota"}, ensure_ascii=False) + "\n"
+
         except Exception:
             logger.error(f"Stream hatası: {traceback.format_exc()}")
             yield json.dumps({"type": "error", "detail": "sunucu"}, ensure_ascii=False) + "\n"
@@ -264,6 +275,7 @@ def chat_stream(
     # Soruyu stream baslamadan kaydet: baglanti kopsa da soru kaybolmasin
     crud.create_message(db, session.id, user_input, "human")
     db.commit()
+
     return StreamingResponse(
         event_gen(),
         media_type="application/x-ndjson",
@@ -272,7 +284,6 @@ def chat_stream(
             "X-Accel-Buffering": "no",
         },
     )
-
 def _kota_hatasi(e: Exception) -> HTTPException:
     return HTTPException(
         status_code=429,

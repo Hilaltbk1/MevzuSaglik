@@ -19,7 +19,14 @@ from backend.schemas.tenant_model import PlanType
 from backend.schemas.user_model import UserModel
 from backend.utils.jwt_utils import create_access_token
 
-limiter     = Limiter(key_func=get_remote_address)
+
+def get_real_client_ip(request: Request) -> str:
+    xff = request.headers.get("X-Forwarded-For")
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+limiter = Limiter(key_func=get_real_client_ip)
 router      = APIRouter(prefix="/auth", tags=["Kimlik Dogrulama"])
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
