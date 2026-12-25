@@ -17,6 +17,17 @@ function Admin() {
 
   // Katlanabilir kategoriler (varsayilan: kapali - ustune tiklayinca acilir)
   const [openCats, setOpenCats] = useState({});
+              const okunakli = (s) => {
+                const m = {
+                  halk_sagligi: "Halk Sağlığı ve Hastalıklar", anne_cocuk_uremme: "Anne, Çocuk ve Üreme Sağlığı",
+                  beslenme_gida_su: "Beslenme, Gıda ve Su", tutun_madde: "Tütün ve Madde Bağımlılığı",
+                  acil_saglik: "Acil Sağlık Hizmetleri", hizmet_sunumu_kurumlar: "Sağlık Hizmeti Sunumu ve Kurumlar",
+                  calisanlar_hasta_haklari: "Sağlık Çalışanları ve Hasta Hakları", ilac_cihaz_eczacilik: "İlaç, Eczacılık ve Tıbbi Cihaz",
+                  cevre_denetim: "Çevre Sağlığı ve Denetim", genel: "Genel / Çapraz Konulu"
+                };
+                if (m[s]) return m[s];
+                return String(s).replace(/_/g, " ").replace(/\b\w/g, (c) => c.toLocaleUpperCase("tr-TR"));
+              };
 
   // Kategoriye belge ekleme modal'i
   const [uploadCat, setUploadCat] = useState(null);
@@ -293,7 +304,6 @@ function Admin() {
               <p className="text-sm text-[#6C6C74]">Belge bulunamadı.</p>
             )}
             {(() => {
-              const groups = {};
               const groupNames = {}; // slug -> okunakli isim (name yoksa slug)
               const tekil = [];
               for (const d of documents) {
@@ -307,7 +317,9 @@ function Admin() {
                 }
                 for (const t of topics) {
                   const slug = String((t && typeof t === "object") ? (t.slug || t.name || "") : t);
-                  const dispName = (t && typeof t === "object" && t.name) ? t.name : slug;
+                  const rawName = (t && typeof t === "object" && t.name) ? String(t.name) : "";
+                  // Isim bos/yoksa ya da hala alt cizgili slug gorunuyorsa okunakli hale getir
+                  const dispName = (rawName && rawName !== slug && !/_/.test(rawName)) ? rawName : okunakli(slug);
                   if (!slug) continue;
                   if (!groups[slug]) groups[slug] = [];
                   groupNames[slug] = dispName;
@@ -323,7 +335,7 @@ function Admin() {
                       {d.title || d.filename || d.source_url || "İsimsiz belge"}
                     </p>
                     <p className="text-xs text-[#6C6C74]">
-                      {d.document_type || ""} {d.chunk_count != null ? "· " + d.chunk_count + " chunk" : ""}
+                      {d.document_type || ""}
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-2">
@@ -339,12 +351,12 @@ function Admin() {
                 </div>
               );
 
-              const GroupHeader = ({ name, docs }) => {
-                const isOpen = openCats[name] === true;
+              const GroupHeader = ({ slug, name, docs }) => {
+                const isOpen = openCats[slug] === true;
                 return (
                   <div className="flex items-center justify-between">
                     <button
-                      onClick={() => toggleCat(name)}
+                      onClick={() => toggleCat(slug)}
                       className="flex items-center gap-2 font-display text-lg text-[var(--ink)] hover:text-[var(--burgundy)]"
                     >
                       {isOpen ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
@@ -352,7 +364,7 @@ function Admin() {
                       <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-[#6C6C74]">{docs.length}</span>
                     </button>
                     <button
-                      onClick={() => setUploadCat(name)}
+                      onClick={() => setUploadCat(slug)}
                       title={`${name} kategorisine belge ekle`}
                       className="flex items-center gap-1 rounded-lg border border-[var(--hairline)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--ink)] hover:border-[var(--burgundy)] hover:text-[var(--burgundy)]"
                     >
@@ -368,7 +380,7 @@ function Admin() {
                     const isOpen = openCats[category] === true;
                     return (
                       <div key={category}>
-                        <GroupHeader name={groupNames[category] || category} docs={docs} />
+                        <GroupHeader slug={category} name={groupNames[category] || category} docs={docs} />
                         {isOpen && (
                           <div className="mt-2 space-y-3">
                             {docs.map((d, i) => <DocRow key={(d.id || d.document_id) + "-" + i} d={d} />)}
@@ -379,7 +391,7 @@ function Admin() {
                   })}
                   {tekil.length > 0 && (
                     <div>
-                      <GroupHeader name="Kategorisiz" docs={tekil} />
+                      <GroupHeader slug="Kategorisiz" name="Kategorisiz" docs={tekil} />
                       {openCats["Kategorisiz"] === true && (
                         <div className="mt-2 space-y-3">
                           {tekil.map((d, i) => <DocRow key={(d.id || d.document_id) + "-u" + i} d={d} />)}
@@ -429,7 +441,7 @@ function Admin() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => !uploading && setUploadCat(null)}>
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <h3 className="mb-2 font-display text-lg text-[var(--ink)]">
-              Belge ekle: {uploadCat}
+              Belge ekle: {okunakli(uploadCat)}
             </h3>
             <p className="mb-4 text-sm text-[#6C6C74]">
               Kategori, dosya adından otomatik atanır. Aynı belge tekrar yüklenirse sistem seni uyarır.
