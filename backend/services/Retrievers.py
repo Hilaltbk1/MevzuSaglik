@@ -656,10 +656,11 @@ def _create_chain_instance():
                     "article": madde_label(meta) or "",
                     "snippet": (doc.page_content or "")[:200],
                 })
-            yield {"type": "sources", "sources": sources}
-
+            # Kaynaklar LLM'in ilk parcasi gelince gonderilir: cevap uretilemezse
+            # (kota vb.) ekranda sahte KAYNAKLAR blogu kalmaz.
             _t = time.time()
             _first = True
+            _kaynak_gonderildi = False
             for chunk in self.llm.stream(qa_prompt_filled):
                 if _first:
                     logger.info(f"[TIMING] LLM ilk token: {time.time()-_t:.1f}s (hazirla sonrasi)")
@@ -668,6 +669,9 @@ def _create_chain_instance():
                 if isinstance(text, list):
                     text = "".join(str(t) for t in text)
                 if text:
+                    if not _kaynak_gonderildi:
+                        yield {"type": "sources", "sources": sources}
+                        _kaynak_gonderildi = True
                     yield {"type": "chunk", "text": text}
 
     class ChainContainer:

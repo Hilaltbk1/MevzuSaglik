@@ -11,6 +11,7 @@ class Scope(str, Enum):
 _OUT_PATTERNS = [
     "seni kim yaptı", "hava durumu", "şarkı", "yemek tarifi",
     "şiir yaz", "kod yaz", "borsa", "maç", "tatil", "film", "dizi",
+    "sen kimsin", "seni kim", "hava nasıl", "hava nasil", "adın ne", "adin ne",
 ]
 _BORDERLINE_HINTS = ["olur mu", "yapmalı mıyım", "tavsiye", "teşhis",
                      "doz", "kaç gram", "reçete"]
@@ -60,3 +61,43 @@ def classify_question(question: str) -> ScopeDecision:
     if quick.scope is Scope.BORDERLINE:
         return llm_classify(question)
     return quick
+
+
+# --------------------------------------------------------------------------
+# Selamlama / kapanis yakalama (LLM cagrisi yapmaz, arama yapmaz)
+# "merhaba" gibi metinler BORDERLINE olup llm_classify'a gidiyordu; LLM hata
+# verince IN_SCOPE fallback ile aramaya dusup rastgele kaynak gorunuyordu.
+# --------------------------------------------------------------------------
+
+def _sade(q: str) -> str:
+    q = (q or "").strip().lower()
+    ceviri = str.maketrans({"ı": "i", "ş": "s", "ğ": "g", "ü": "u", "ö": "o", "ç": "c"})
+    q = q.translate(ceviri)
+    for ch in " .!?,;:'\"()[]":
+        q = q.replace(ch, " ")
+    return " ".join(q.split())
+
+def greeting_response(question: str):
+    """Selamlama/tesekkur/veda ise hazir cevabi dondur, degilse None."""
+    s = _sade(question)
+    if not s:
+        return None
+    kelimeler = s.split()
+    if len(kelimeler) > 5:
+        return None  # uzun soru selamlama degildir, normal akisa birak
+    selamlar = [
+        "merhaba", "selam", "selamlar", "hello", "hi", "hey",
+        "gunaydin", "iyi gunler", "iyi aksamlar", "iyi geceler",
+        "hos geldin", "nasilsin", "nasılsın", "iyi misin", "naber",
+    ]
+    if any(s == x or s.startswith(x + " ") for x in selamlar):
+        return (
+            "Merhaba, hoş geldiniz! Ben sağlık mevzuatı hakkında kaynaklı bilgi verebilirim. "
+            "Kanun, yönetmelik, tebliğ veya uygulama rehberleriyle ilgili sorunuzu yazabilirsiniz. "
+            "Örn: 'Hemşirelik yönetmeliğine göre nöbet süresi kaç saattir?'"
+        )
+    if any(x in s for x in ["tesekkur", "sağ ol", "sag ol", "eyvallah"]):
+        return "Rica ederim, yardımcı olabildiysem ne mutlu. Başka bir mevzuat sorunuz olursa yazabilirsiniz."
+    if any(x in s for x in ["hosca kal", "gorusuruz", "iyi gunler dilerim", "kendine iyi bak"]):
+        return "Hoşça kalın, iyi günler dilerim. Mevzuatla ilgili sorunuz olursa buradayım."
+    return None

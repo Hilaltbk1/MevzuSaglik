@@ -112,6 +112,23 @@ def chat(
         raise HTTPException(status_code=403, detail="Bu oturuma erişim yetkiniz yok.")
 
     log_metric(user_id=current_user.id, tenant_id=current_user.tenant_id, event_type="chat")
+
+    # Selamlama / kapsam kapisi: arama yapmadan cevapla (kaynak gonderme)
+    from backend.services.scope import greeting_response, quick_classify, Scope
+    _hazir = greeting_response(user_input)
+    if not _hazir and quick_classify(user_input).scope is Scope.OUT_OF_SCOPE:
+        _hazir = (
+            "Bu soru sağlık mevzuatı kapsamı dışında. Ben kanun, yönetmelik, tebliğ ve "
+            "uygulama rehberleri hakkında kaynaklı yanıt verebilirim. Sorunuzu mevzuatla "
+            "ilgili biçimde yeniden ifade eder misiniz? "
+            "Örn: 'Hemşirelik yönetmeliğine göre nöbet süresi kaç saattir?'"
+        )
+    if _hazir:
+        crud.create_message(db, session.id, user_input, "human")
+        crud.create_message(db, session.id, _hazir, "ai")
+        db.commit()
+        return {"response": _hazir}
+
     try:
         # Onceki mesajlardan sohbet gecmisi kur
         past = crud.read_messages_by_session(db, session.id)
@@ -271,6 +288,29 @@ def chat_stream(
         except Exception:
             logger.error(f"Stream hatası: {traceback.format_exc()}")
             yield json.dumps({"type": "error", "detail": "sunucu"}, ensure_ascii=False) + "\n"
+
+    # Selamlama / kapsam kapisi: arama yapmadan, kaynak gondermeden cevapla
+    from backend.services.scope import greeting_response, quick_classify, Scope
+    _hazir = greeting_response(user_input)
+    if not _hazir and quick_classify(user_input).scope is Scope.OUT_OF_SCOPE:
+        _hazir = (
+            "Bu soru sağlık mevzuatı kapsamı dışında. Ben kanun, yönetmelik, tebliğ ve "
+            "uygulama rehberleri hakkında kaynaklı yanıt verebilirim. Sorunuzu mevzuatla "
+            "ilgili biçimde yeniden ifade eder misiniz? "
+            "Örn: 'Hemşirelik yönetmeliğine göre nöbet süresi kaç saattir?'"
+        )
+    if _hazir:
+        crud.create_message(db, session.id, user_input, "human")
+        crud.create_message(db, session.id, _hazir, "ai")
+        db.commit()
+        def _hizli_cevap():
+            yield json.dumps({"type": "chunk", "text": _hazir}, ensure_ascii=False) + "\n"
+            yield json.dumps({"type": "done"}, ensure_ascii=False) + "\n"
+        return StreamingResponse(
+            _hizli_cevap(),
+            media_type="application/x-ndjson",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     # Soruyu stream baslamadan kaydet: baglanti kopsa da soru kaybolmasin
     crud.create_message(db, session.id, user_input, "human")
