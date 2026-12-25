@@ -12,6 +12,7 @@ import {
   Upload,
   Loader2,
   Check,
+  ChevronDown,
   Shield,
   Clock,
   FileText,
@@ -44,6 +45,7 @@ export function Chat() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [beklemeSn, setBeklemeSn] = useState(0);
+  const [kullaniciMenuOpen, setKullaniciMenuOpen] = useState(false);
   const [isLoadingSessions, setIsLoadingSessions] = useState(true);
   const [showMyDocs, setShowMyDocs] = useState(false);
   const [myDocs, setMyDocs] = useState([]);
@@ -433,36 +435,78 @@ export function Chat() {
               <h1 className="font-logo text-2xl text-[var(--ink)]">
                 Mevzu<span className="gold-text">Sağlık</span>
               </h1>
-              <div className="hidden sm:flex items-center gap-3 text-sm text-[#4C4C54]">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--burgundy)] text-sm font-bold text-white shadow-sm">
-                  {(user?.userName || "?").charAt(0).toUpperCase()}
-                </span>
-                <span className="leading-tight">
-                  <span className="block text-[11px] font-medium uppercase tracking-wide text-[#6C6C74]">Hoş geldin</span>
-                  <span className="block text-[15px] font-bold text-[var(--ink)]">{user?.userName}</span>
-                </span>
-              </div>
             </div>
             <div className="flex items-center gap-3">
               <span className={`rounded-full px-3 py-1 text-xs font-semibold ${badge.color}`}>
                 {badge.label}
               </span>
-              {(user?.role === "admin" || user?.isAdmin || user?.is_admin) && (
+              <div className="relative">
                 <button
-                  onClick={() => navigate("/admin?tab=documents")}
-                  className="flex items-center gap-2 rounded-full border border-[var(--burgundy)]/40 bg-[var(--burgundy)]/10 px-4 py-2 text-sm font-semibold text-[var(--burgundy)] transition-all hover:bg-[var(--burgundy)] hover:text-white"
+                  onClick={() => setKullaniciMenuOpen((open) => !open)}
+                  className="flex items-center gap-2 rounded-full border border-[var(--hairline)] bg-white py-1.5 pl-1.5 pr-3 text-sm font-medium text-[var(--ink)] shadow-sm transition-all hover:border-[var(--burgundy)] hover:text-[var(--burgundy)]"
+                  aria-label="Kullanıcı menüsü"
+                  title={user?.userName}
                 >
-                  <Shield size={16} />
-                  <span className="hidden sm:inline">Admin Paneli</span>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--burgundy)] text-sm font-bold text-white">
+                    {(user?.userName || "?").charAt(0).toUpperCase()}
+                  </span>
+                  <span className="hidden max-w-[160px] truncate font-semibold sm:inline">
+                    {user?.userName}
+                  </span>
+                  <ChevronDown
+                    size={16}
+                    className={`transition-transform ${kullaniciMenuOpen ? "rotate-180" : ""}`}
+                  />
                 </button>
-              )}
-              <button
-                onClick={handleLogout}
-                className="flex items-center gap-2 rounded-full border border-[var(--hairline)] bg-white px-4 py-2 text-sm font-medium text-[var(--ink)] transition-all hover:border-[var(--burgundy)] hover:text-[var(--burgundy)]"
-              >
-                <LogOut size={16} />
-                <span className="hidden sm:inline">Çıkış</span>
-              </button>
+                <AnimatePresence>
+                  {kullaniciMenuOpen && (
+                    <>
+                      <button
+                        onClick={() => setKullaniciMenuOpen(false)}
+                        className="fixed inset-0 z-40 cursor-default"
+                        aria-label="Kullanıcı menüsünü kapat"
+                      />
+                      <motion.div
+                        initial={{ opacity: 0, y: -6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        transition={{ duration: 0.18, ease: EASE }}
+                        className="absolute right-0 top-full z-50 mt-2 w-52 overflow-hidden rounded-2xl border border-[var(--hairline)] bg-white p-1.5 shadow-lg"
+                      >
+                        <div className="px-3 py-2">
+                          <p className="truncate text-sm font-semibold text-[var(--ink)]">
+                            {user?.userName}
+                          </p>
+                          <p className="text-xs text-[#6C6C74]">{badge.label} plan</p>
+                        </div>
+                        <div className="my-1 h-px bg-[var(--hairline)]" />
+                        {(user?.role === "admin" || user?.isAdmin || user?.is_admin) && (
+                          <button
+                            onClick={() => {
+                              setKullaniciMenuOpen(false);
+                              navigate("/admin?tab=documents");
+                            }}
+                            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-[var(--ink)] transition-colors hover:bg-[var(--burgundy)]/10 hover:text-[var(--burgundy)]"
+                          >
+                            <Shield size={16} />
+                            Admin Paneli
+                          </button>
+                        )}
+                        <button
+                          onClick={() => {
+                            setKullaniciMenuOpen(false);
+                            handleLogout();
+                          }}
+                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-[var(--ink)] transition-colors hover:bg-[var(--burgundy)]/10 hover:text-[var(--burgundy)]"
+                        >
+                          <LogOut size={16} />
+                          Çıkış Yap
+                        </button>
+                      </motion.div>
+                    </>
+                  )}
+                </AnimatePresence>
+              </div>
             </div>
           </div>
         </div>
@@ -478,17 +522,6 @@ export function Chat() {
           className="hidden md:flex flex-col overflow-hidden border-r border-[var(--hairline)] bg-white/50 backdrop-blur-sm"
         >
           <div className="flex w-80 flex-col h-full">
-            <div className="flex items-center justify-between px-4 pt-4">
-              <button
-                onClick={() => setSidebarOpen(false)}
-                className="rounded-full border border-[var(--hairline)] bg-white p-1.5 text-[var(--ink)] transition-all hover:border-[var(--burgundy)] hover:text-[var(--burgundy)]"
-                aria-label="Sohbet sütununu kapat"
-                title="Kapat"
-              >
-                <PanelLeftClose size={16} />
-              </button>
-            </div>
-          {/* New Session Button */}
           <div className="p-4">
             <button
               onClick={handleNewSession}
