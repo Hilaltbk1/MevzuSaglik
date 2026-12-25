@@ -211,6 +211,7 @@ export function Login() {
                 ) : (
                   <span className="flex items-center justify-center gap-2">
                     {needs2FA ? "Kodu Doğrula" : "Giriş Yap"}
+                    <ArrowRight
                       size={16}
                       className="transition-transform group-hover:translate-x-1"
                     />
@@ -225,7 +226,6 @@ export function Login() {
                 Hesabınız yok mu?{" "}
                 <Link to="/register"className="font-semibold text-[var(--burgundy)]
                 transition-colors hover:text-[var(--burgundy-deep)]">Kayıt olun</Link>
-                  Kayıt olun
               </p>
             </div>
           </motion.div>
