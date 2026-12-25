@@ -306,6 +306,7 @@ function Admin() {
               <p className="text-sm text-[#6C6C74]">Belge bulunamadı.</p>
             )}
             {(() => {
+              const groups = {}; // slug -> belge listesi
               const groupNames = {}; // slug -> okunakli isim (name yoksa slug)
               const tekil = [];
               for (const d of documents) {
