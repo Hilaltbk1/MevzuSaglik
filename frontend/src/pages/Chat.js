@@ -34,6 +34,7 @@ export function Chat() {
   const navigate = useNavigate();
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
+  const gonderimAktifRef = useRef(false);
 
   // States
   const [sessions, setSessions] = useState([]);
@@ -134,6 +135,7 @@ export function Chat() {
 
   // Load session history
   const loadSessionHistory = async (sessionId) => {
+    if (gonderimAktifRef.current) return; // mesaj gonderilirken gecmis yukleyip ekrani bosaltma
     setIsLoading(true);
     try {
       const data = await sessionAPI.getSessionHistory(sessionId);
@@ -142,7 +144,7 @@ export function Chat() {
         const formatted = formatMessages(data[0].messages);
         setMessages(formatted);
       } else {
-        setMessages([]);
+        // Yeni/bos sohbette mevcut ekrani koru
       }
     } catch (error) {
       console.error("Geçmiş yüklenemedi:", error);
@@ -193,7 +195,7 @@ export function Chat() {
 
       setCurrentSessionId(newSessionId);
       try { localStorage.setItem("mevzusahlik_acik_sohbet", newSessionId); } catch {}
-      setMessages([]);
+        setMessages([]);
 
       // Reload sessions list (don't auto-select, keep current)
       const updatedSessions = await sessionAPI.getSessions();
@@ -228,6 +230,7 @@ export function Chat() {
       }
     }
 
+    gonderimAktifRef.current = true;
     const userMessage = inputMessage.trim();
     setInputMessage("");
     setIsSending(true);
@@ -280,6 +283,7 @@ export function Chat() {
       }
     } finally {
       setIsSending(false);
+      gonderimAktifRef.current = false;
     }
 
   };
