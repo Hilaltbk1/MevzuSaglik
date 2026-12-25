@@ -12,7 +12,10 @@ import {
   Upload,
   Loader2,
   Clock,
-  FileText
+  FileText,
+  PanelLeft,
+  PanelLeftClose,
+  X
 } from "lucide-react";
 import { toast } from "sonner";
 import { sessionAPI, chatAPI, documentAPI, billingAPI } from "@/lib/api";
@@ -35,6 +38,16 @@ export function Chat() {
   const [showMyDocs, setShowMyDocs] = useState(false);
   const [myDocs, setMyDocs] = useState([]);
   const [isLoadingDocs, setIsLoadingDocs] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    const saved = localStorage.getItem("mevzusahlik_sidebar");
+    if (saved === "closed") return false;
+    if (saved === "open") return true;
+    return window.innerWidth >= 768;
+  });
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  useEffect(() => {
+    localStorage.setItem("mevzusahlik_sidebar", sidebarOpen ? "open" : "closed");
+  }, [sidebarOpen]);
   // Scroll to bottom of messages
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -87,7 +100,7 @@ export function Chat() {
     try {
       const data = await sessionAPI.getSessions();
       setSessions(data || []);
-      
+
       // Auto-select first session or create new one
       if (data && data.length > 0) {
         setCurrentSessionId(data[0].session_uuid);
@@ -107,7 +120,7 @@ export function Chat() {
     setIsLoading(true);
     try {
       const data = await sessionAPI.getSessionHistory(sessionId);
-      
+
       if (data && data.length > 0 && data[0].messages) {
         const formatted = formatMessages(data[0].messages);
         setMessages(formatted);
@@ -160,14 +173,15 @@ export function Chat() {
     try {
       const data = await sessionAPI.createSession(user?.userName);
       const newSessionId = data.session_uuid;
-      
+
       setCurrentSessionId(newSessionId);
       setMessages([]);
-      
+
       // Reload sessions list (don't auto-select, keep current)
       const updatedSessions = await sessionAPI.getSessions();
       setSessions(updatedSessions || []);
-      
+      setMobileSidebarOpen(false);
+
       toast.success("Yeni sohbet başlatıldı");
     } catch (error) {
       console.error("Yeni session oluşturulamadı:", error);
@@ -240,7 +254,7 @@ export function Chat() {
   // Handle file upload
   const handleFileUpload = async (e) => {
     const files = Array.from(e.target.files || []);
-    
+
     if (files.length === 0) return;
 
     if (user?.plan === "free") {
@@ -276,7 +290,7 @@ export function Chat() {
       }
     } catch (error) {
       console.error("Belge yüklenemedi:", error);
-      
+
       if (error.response?.status === 403) {
         toast.error("Belge yükleme yetkiniz yok", { id: "upload" });
       } else {
@@ -362,6 +376,28 @@ export function Chat() {
         <div className="mx-auto max-w-full px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
+              <button
+                onClick={() => {
+                  if (window.innerWidth < 768) {
+                    setMobileSidebarOpen((open) => !open);
+                  } else {
+                    setSidebarOpen((open) => !open);
+                  }
+                }}
+                className="hidden md:flex rounded-full border border-[var(--hairline)] bg-white p-2 text-[var(--ink)] transition-all hover:border-[var(--burgundy)] hover:text-[var(--burgundy)]"
+                aria-label="Sohbet sütununu aç kapat"
+                title="Sohbet sütununu gizle / göster"
+              >
+                {sidebarOpen ? <PanelLeftClose size={18} /> : <PanelLeft size={18} />}
+              </button>
+              <button
+                onClick={() => setMobileSidebarOpen(true)}
+                className="md:hidden rounded-full border border-[var(--hairline)] bg-white p-2 text-[var(--ink)] transition-all hover:border-[var(--burgundy)] hover:text-[var(--burgundy)]"
+                aria-label="Sohbet listesini aç"
+                title="Sohbet listesini aç"
+              >
+                <PanelLeft size={18} />
+              </button>
               <h1 className="font-logo text-2xl text-[var(--ink)]">
                 Mevzu<span className="gold-text">Sağlık</span>
               </h1>
@@ -392,11 +428,23 @@ export function Chat() {
       <div className="relative z-[2] flex h-[calc(100vh-73px)]">
         {/* Sidebar - Sessions */}
         <motion.aside
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.7, ease: EASE }}
-          className="hidden md:flex w-80 flex-col border-r border-[var(--hairline)] bg-white/50 backdrop-blur-sm"
+          initial={false}
+          animate={{ width: sidebarOpen ? 320 : 0, opacity: sidebarOpen ? 1 : 0 }}
+          transition={{ duration: 0.3, ease: EASE }}
+          className="hidden md:flex flex-col overflow-hidden border-r border-[var(--hairline)] bg-white/50 backdrop-blur-sm"
         >
+          <div className="flex w-80 flex-col h-full">
+            <div className="flex items-center justify-between px-4 pt-4">
+              <span className="text-sm font-semibold text-[var(--ink)]">Sohbetler</span>
+              <button
+                onClick={() => setSidebarOpen(false)}
+                className="rounded-full border border-[var(--hairline)] bg-white p-1.5 text-[var(--ink)] transition-all hover:border-[var(--burgundy)] hover:text-[var(--burgundy)]"
+                aria-label="Sohbet sütununu kapat"
+                title="Kapat"
+              >
+                <PanelLeftClose size={16} />
+              </button>
+            </div>
           {/* New Session Button */}
           <div className="p-4">
             <button
@@ -439,7 +487,7 @@ export function Chat() {
           {/* Belgelerim */}
           <div className="px-4 pb-4">
             <button
-              onClick={() => { setShowMyDocs(true); loadMyDocs(); }}
+              onClick={() => { setMobileSidebarOpen(false); setShowMyDocs(true); loadMyDocs(); }}
               className="btn-ghost w-full flex items-center justify-center gap-2"
             >
               <FileText size={16} />
@@ -465,7 +513,7 @@ export function Chat() {
                 {sessions.map((session) => (
                   <button
                     key={session.session_uuid}
-                    onClick={() => setCurrentSessionId(session.session_uuid)}
+                    onClick={() => { setCurrentSessionId(session.session_uuid); setMobileSidebarOpen(false); }}
                     className={`w-full rounded-lg border p-3 text-left transition-all ${
                       currentSessionId === session.session_uuid
                         ? "border-[var(--burgundy)] bg-[var(--burgundy)]/5"
@@ -491,7 +539,129 @@ export function Chat() {
               </div>
             )}
           </div>
+          </div>
         </motion.aside>
+
+        {/* Mobile sidebar drawer */}
+        <AnimatePresence>
+          {mobileSidebarOpen && (
+            <>
+              <motion.button
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setMobileSidebarOpen(false)}
+                className="fixed inset-0 z-40 bg-black/40 md:hidden"
+                aria-label="Sohbet listesini kapat"
+              />
+              <motion.aside
+                initial={{ x: -320 }}
+                animate={{ x: 0 }}
+                exit={{ x: -320 }}
+                transition={{ duration: 0.3, ease: EASE }}
+                className="fixed inset-y-0 left-0 z-50 flex w-80 max-w-[85vw] flex-col border-r border-[var(--hairline)] bg-white md:hidden"
+              >
+                <div className="flex items-center justify-between px-4 pt-4">
+                  <span className="text-sm font-semibold text-[var(--ink)]">Sohbetler</span>
+                  <button
+                    onClick={() => setMobileSidebarOpen(false)}
+                    className="rounded-full border border-[var(--hairline)] bg-white p-1.5 text-[var(--ink)] transition-all hover:border-[var(--burgundy)] hover:text-[var(--burgundy)]"
+                    aria-label="Sohbet listesini kapat"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+                <div className="p-4">
+                  <button
+                    onClick={() => { handleNewSession(); setMobileSidebarOpen(false); }}
+                    className="btn-navy w-full group flex items-center justify-center gap-2"
+                  >
+                    <Plus size={16} />
+                    Yeni Sohbet
+                  </button>
+                </div>
+                <div className="px-4 pb-4">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    onChange={handleFileUpload}
+                    className="hidden"
+                    accept=".pdf,.doc,.docx,.txt"
+                  />
+                  <button
+                    onClick={() => { fileInputRef.current?.click(); setMobileSidebarOpen(false); }}
+                    disabled={user?.plan === "free"}
+                    className="btn-ghost w-full flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Upload size={16} />
+                    Belge Yükle
+                  </button>
+                  {user?.plan === "free" && (
+                    <button
+                      onClick={handleUpgrade}
+                      className="btn-navy mt-2 w-full justify-center text-sm"
+                    >
+                      Pro'ya Yükselt
+                    </button>
+                  )}
+                </div>
+                <div className="px-4 pb-4">
+                  <button
+                    onClick={() => { setMobileSidebarOpen(false); setShowMyDocs(true); loadMyDocs(); }}
+                    className="btn-ghost w-full flex items-center justify-center gap-2"
+                  >
+                    <FileText size={16} />
+                    Belgelerim
+                  </button>
+                </div>
+                <div className="flex-1 overflow-y-auto px-4">
+                  <h3 className="mb-3 text-sm font-semibold text-[#4C4C54]">
+                    Sohbetleriniz
+                  </h3>
+                  {isLoadingSessions ? (
+                    <div className="flex items-center justify-center py-8">
+                      <Loader2 size={20} className="animate-spin text-[var(--burgundy)]" />
+                    </div>
+                  ) : sessions.length === 0 ? (
+                    <p className="text-sm text-[#6C6C74] text-center py-4">
+                      Henüz sohbet yok
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {sessions.map((session) => (
+                        <button
+                          key={session.session_uuid}
+                          onClick={() => { setCurrentSessionId(session.session_uuid); setMobileSidebarOpen(false); }}
+                          className={`w-full rounded-lg border p-3 text-left transition-all ${
+                            currentSessionId === session.session_uuid
+                              ? "border-[var(--burgundy)] bg-[var(--burgundy)]/5"
+                              : "border-[var(--hairline)] bg-white hover:border-[var(--burgundy)]/30"
+                          }`}
+                        >
+                          <div className="flex items-start gap-2">
+                            <MessageSquare size={16} className="mt-0.5 shrink-0 text-[var(--burgundy)]" />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium text-[var(--ink)]">
+                                {session.title || "Yeni Sohbet"}
+                              </p>
+                              {session.created_at && (
+                                <p className="mt-1 flex items-center gap-1 text-xs text-[#6C6C74]">
+                                  <Clock size={12} />
+                                  {new Date(session.created_at).toLocaleDateString("tr-TR")}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </motion.aside>
+            </>
+          )}
+        </AnimatePresence>
 
         {/* Chat Area */}
         <div className="flex flex-1 flex-col">
@@ -510,7 +680,7 @@ export function Chat() {
                   Mevzuat sorunuzu sorun
                 </h2>
                 <p className="text-[#4C4C54] max-w-md">
-                  Sağlık mevzuatı hakkında merak ettiklerinizi yazın, 
+                  Sağlık mevzuatı hakkında merak ettiklerinizi yazın,
                   kaynaklarıyla birlikte yanıt alın.
                 </p>
               </div>
