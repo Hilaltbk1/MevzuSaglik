@@ -22,21 +22,37 @@ from backend.services.chunking11 import assemble_parent, source_label ,madde_lab
 from backend.services.text_utils import tokenize
 from backend.services.topic_router import classify_topics, should_apply_topic_filter
 
+def _cok_parcali_mi(s: str) -> bool:
+    """Soru birden fazla bağımsız alt soru içeriyor mu? (FullChain._needs_decomposition ile aynı sinyaller)"""
+    q = (s or "").lower()
+    signals = [
+        (" ve " in q and "?" in q),
+        ("hem " in q and " hem " in q),
+        ("ayrıca" in q),
+        (q.count("?") > 1),
+        (" ile birlikte " in q),
+    ]
+    return sum(signals) >= 2
+
 def rewrite_atla(soru: str, chat_history) -> bool:
-    """Net, kendi kendine yeterli sorularda rewrite LLM çağrısını atlar."""
-    if chat_history:  # geçmiş varsa soru bağlama bağlı olabilir, atlama
-        return False
+    """Prep (soru hazırlama LLM çağrısı) SADECE iki durumda çalışır:
+    1) Çok parçalı soru  2) Takip sorusu (geçmiş var + devam ipucu / çok kısa soru)
+    Diğer her soruda atlanır, arama orijinal soruyla yapılır."""
     s = (soru or "").strip()
-    if len(s) < 10 or len(s) > 80:  # çok kısa/çok uzun sorular rewrite edilmeli
-        return False
-    # devam sorusu ipuçlari - bunlar varsa rewrite gerekli
-    ipuclari = ["bunun", "bununla", "bunu", "ondan", "onu", "peki", "devam",
-                "detay", "orada", "o hastan", "ayni", "diger"]
+    if _cok_parcali_mi(s):
+        return False  # çok parçalı soru -> prep çalışsın (bölme)
+    if not chat_history:
+        return True  # ilk soru ve tek parçalı -> prep'e gerek yok
     low = " " + s.lower() + " "
+    ipuclari = ["bunun", "bununla", "bunu", "ondan", "onu", "peki", "devam",
+                "detay", "orada", "o hastan", "ayni", "aynı", "diger", "diğer",
+                "nedir peki", "ne kadar", "süresi", "onun"]
     for ip in ipuclari:
         if ip in low:
-            return False
-    return True  # net soru - rewrite'siz gec
+            return False  # takip sorusu -> prep çalışsın (zamirleri açsın)
+    if len(s) < 30:
+        return False  # kısa soru muhtemelen takip sorusudur
+    return True  # uzun ve kendi kendine yeterli -> prep yok
 load_dotenv()
 settings = Settings()
 
