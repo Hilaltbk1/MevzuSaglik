@@ -15,7 +15,7 @@ function Admin() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  // Katlanabilir kategoriler (varsayilan: acik)
+  // Katlanabilir kategoriler (varsayilan: kapali - ustune tiklayinca acilir)
   const [openCats, setOpenCats] = useState({});
 
   // Kategoriye belge ekleme modal'i
@@ -294,6 +294,7 @@ function Admin() {
             )}
             {(() => {
               const groups = {};
+              const groupNames = {}; // slug -> okunakli isim (name yoksa slug)
               const tekil = [];
               for (const d of documents) {
                 let topics = d.categories || [];
@@ -305,11 +306,14 @@ function Admin() {
                   continue;
                 }
                 for (const t of topics) {
-                  const key = String(t);
-                  if (!groups[key]) groups[key] = [];
-                  groups[key].push(d);
+                  const slug = String((t && typeof t === "object") ? (t.slug || t.name || "") : t);
+                  const dispName = (t && typeof t === "object" && t.name) ? t.name : slug;
+                  if (!slug) continue;
+                  if (!groups[slug]) groups[slug] = [];
+                  groupNames[slug] = dispName;
+                  groups[slug].push(d);
                 }
-              }
+                }
               const sortedGroups = Object.entries(groups).sort((a, b) => b[1].length - a[1].length);
 
               const DocRow = ({ d }) => (
@@ -336,7 +340,7 @@ function Admin() {
               );
 
               const GroupHeader = ({ name, docs }) => {
-                const isOpen = openCats[name] !== false;
+                const isOpen = openCats[name] === true;
                 return (
                   <div className="flex items-center justify-between">
                     <button
@@ -361,10 +365,10 @@ function Admin() {
               return (
                 <>
                   {sortedGroups.map(([category, docs]) => {
-                    const isOpen = openCats[category] !== false;
+                    const isOpen = openCats[category] === true;
                     return (
                       <div key={category}>
-                        <GroupHeader name={category} docs={docs} />
+                        <GroupHeader name={groupNames[category] || category} docs={docs} />
                         {isOpen && (
                           <div className="mt-2 space-y-3">
                             {docs.map((d, i) => <DocRow key={(d.id || d.document_id) + "-" + i} d={d} />)}
@@ -376,7 +380,7 @@ function Admin() {
                   {tekil.length > 0 && (
                     <div>
                       <GroupHeader name="Kategorisiz" docs={tekil} />
-                      {openCats["Kategorisiz"] !== false && (
+                      {openCats["Kategorisiz"] === true && (
                         <div className="mt-2 space-y-3">
                           {tekil.map((d, i) => <DocRow key={(d.id || d.document_id) + "-u" + i} d={d} />)}
                         </div>

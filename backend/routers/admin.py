@@ -38,7 +38,6 @@ def tenant_create(
     tenant = crud.create_tenant(db, name, plan, api_key)
     return {"tenant_id": tenant.id, "api_key": api_key}
 
-
 @router.delete("/tenant/{tenant_id}/data")
 def delete_tenant_data(
     tenant_id: int,
@@ -95,11 +94,10 @@ def list_documents(
             "effective_date": str(d.effective_date) if d.effective_date else None,
             "version": d.version,
             "created_at": str(d.created_at),
-            "categories": [c.slug for c in d.categories],
+            "categories": [{"slug": c.slug, "name": c.name} for c in d.categories],
         }
         for d in docs
     ]
-
 
 # --- Tek belge detayı ---
 @router.get("/documents/{document_id}")
@@ -133,7 +131,6 @@ def get_document(
         "updated_at": str(doc.updated_at),
         "categories": [{"slug": c.slug, "name": c.name} for c in doc.categories],
     }
-
 
 # --- Belge güncelle (kaynak, versiyon, kategori, başlık) ---
 @router.patch("/documents/{document_id}")
@@ -179,7 +176,6 @@ def update_document(
 
     db.commit()
     return {"message": "Güncellendi", "id": document_id}
-
 
 # --- Yeniden indeksle: eski vektörleri sil, yeni PDF ile tekrar yaz ---
 @router.post("/documents/{document_id}/reindex")
@@ -266,7 +262,6 @@ async def reindex_document(
         "status_url": f"/add_documents/status/{task_id}",
     }
 
-
 # --- Kullanıcı listesi ---
 @router.get("/users")
 def list_users(
@@ -286,7 +281,6 @@ def list_users(
         }
         for u in users
     ]
-
 
 # --- Rol / aktiflik güncelle ---
 @router.patch("/users/{user_id}")
@@ -325,7 +319,6 @@ def update_user(
         "role": getattr(user.role, "value", str(user.role)),
         "is_active": user.is_active,
     }
-
 
 # --- Belge sil ---
 @router.delete("/documents/{document_id}")
@@ -377,7 +370,6 @@ def delete_document(
 
     return {"message": "Belge silindi", "id": document_id, "qdrant_cleaned": qdrant_cleaned}
 
-
 # --- Kategori listesi ---
 @router.get("/categories")
 def list_categories(
@@ -386,7 +378,6 @@ def list_categories(
 ):
     cats = db.query(CategoryModel).order_by(CategoryModel.slug).all()
     return [{"id": c.id, "slug": c.slug, "name": c.name, "description": c.description} for c in cats]
-
 
 # --- Kategorileri seed et (taksonomi) ---
 @router.post("/categories/seed")
@@ -414,7 +405,6 @@ def seed_categories(
     db.commit()
     return {"created": created, "skipped": skipped, "total": len(CATEGORIES)}
 
-
 # --- Analytics ---
 @router.get("/analytics/usage")
 def analytics_usage(
@@ -431,7 +421,6 @@ def analytics_usage(
         "scope_distribution": dict(scope_dist),
     }
 
-
 @router.get("/analytics/rag")
 def analytics_rag(admin_user: UserModel = Depends(require_admin)):
     """run_eval.py çıktısını okur — evaluation/reports/ altındaki en güncel JSON."""
@@ -440,7 +429,6 @@ def analytics_rag(admin_user: UserModel = Depends(require_admin)):
         return {"message": "Henüz değerlendirme raporu yok. evaluation/run_eval.py çalıştırın."}
     with open(files[-1], encoding="utf-8") as f:
         return json.load(f)
-
 
 @router.get("/analytics/ops")
 def analytics_ops(
@@ -471,14 +459,11 @@ admin_user: UserModel = Depends(require_admin),
 
         db.query(MetricEventModel)
 
-
-
         .filter(MetricEventModel.created_at >= since)
 
         .all()
 
     )
-
 
     total = len(rows)
 
@@ -573,7 +558,6 @@ admin_user: UserModel = Depends(require_admin),
 
         ],
 
-
     }
 @router.get("/metrics/dashboard")
 def metrics_dashboard(
@@ -654,3 +638,8 @@ def metrics_dashboard(
         "by_error_kind": dict(by_error),
         "top_users": [[uid, cnt] for uid, cnt in top_users],
     }
+{
+  "message": "Requires authentication",
+  "documentation_url": "https://docs.github.com/rest",
+  "status": "401"
+}
