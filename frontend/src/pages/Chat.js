@@ -11,6 +11,7 @@ import {
   Send,
   Upload,
   Loader2,
+  Check,
   Shield,
   Clock,
   FileText,
@@ -21,6 +22,11 @@ import {
 import { toast } from "sonner";
 import { sessionAPI, chatAPI, documentAPI, billingAPI } from "@/lib/api";
 const EASE = [0.16, 1, 0.3, 1];
+
+const CHAT_STYLE = `
+.chat-progress { width: 70%; animation: chatfill 3.2s cubic-bezier(.22,1,.36,1) infinite alternate; }
+@keyframes chatfill { from { width: 12%; } to { width: 78%; } }
+`;
 
 export function Chat() {
   const { user, logout, updatePlan } = useAuth();
@@ -37,6 +43,7 @@ export function Chat() {
   const [inputMessage, setInputMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [beklemeSn, setBeklemeSn] = useState(0);
   const [isLoadingSessions, setIsLoadingSessions] = useState(true);
   const [showMyDocs, setShowMyDocs] = useState(false);
   const [myDocs, setMyDocs] = useState([]);
@@ -48,6 +55,11 @@ export function Chat() {
     return window.innerWidth >= 768;
   });
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  useEffect(() => {
+    if (!isSending) { setBeklemeSn(0); return; }
+    const t = setInterval(() => setBeklemeSn((x) => x + 1), 1000);
+    return () => clearInterval(t);
+  }, [isSending]);
   useEffect(() => {
     localStorage.setItem("mevzusahlik_sidebar", sidebarOpen ? "open" : "closed");
   }, [sidebarOpen]);
@@ -380,6 +392,7 @@ export function Chat() {
 
   return (
     <div className="relative h-screen overflow-hidden bg-[var(--paper)]">
+      <style>{CHAT_STYLE}</style>
       {/* Background layers */}
       <div className="weave" aria-hidden="true" />
       <div className="blueprint" aria-hidden="true" />
@@ -546,8 +559,8 @@ export function Chat() {
                     onClick={() => { setCurrentSessionId(session.session_uuid); setMobileSidebarOpen(false); try { localStorage.setItem("mevzusahlik_acik_sohbet", session.session_uuid); } catch {} }}
                     className={`w-full rounded-lg border p-3 text-left transition-all ${
                       currentSessionId === session.session_uuid
-                        ? "border-[var(--burgundy)] bg-[var(--burgundy)]/5"
-                        : "border-[var(--hairline)] bg-white hover:border-[var(--burgundy)]/30"
+                        ? "border-[var(--burgundy)] bg-[var(--burgundy)]/10"
+                        : "border-[var(--hairline)] bg-[#F4F2EE] hover:border-[var(--burgundy)]/30"
                     }`}
                   >
                     <div className="flex items-start gap-2">
@@ -664,8 +677,8 @@ export function Chat() {
                     onClick={() => { setCurrentSessionId(session.session_uuid); setMobileSidebarOpen(false); try { localStorage.setItem("mevzusahlik_acik_sohbet", session.session_uuid); } catch {} }}
                           className={`w-full rounded-lg border p-3 text-left transition-all ${
                             currentSessionId === session.session_uuid
-                              ? "border-[var(--burgundy)] bg-[var(--burgundy)]/5"
-                              : "border-[var(--hairline)] bg-white hover:border-[var(--burgundy)]/30"
+                              ? "border-[var(--burgundy)] bg-[var(--burgundy)]/10"
+                              : "border-[var(--hairline)] bg-[#F4F2EE] hover:border-[var(--burgundy)]/30"
                           }`}
                         >
                           <div className="flex items-start gap-2">
@@ -742,36 +755,40 @@ export function Chat() {
                               </ReactMarkdown>
                             </div>
                             {msg.sources && msg.sources.length > 0 && (
-                              <div className="mt-3 border-t border-[var(--hairline)] pt-3">
-                                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#6C6C74]">
+                              <div className="mt-4 border-t border-[var(--hairline)] pt-4">
+                                <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--burgundy)]">
                                   Kaynaklar
                                 </p>
-                                <ul className="space-y-1">
+                                <ul className="space-y-2">
                                   {msg.sources.map((s, i) => (
-                                    <li key={i} className="text-sm">
-                                     {s.url ? (
+                                    <li key={i}>
+                                      {s.url ? (
                                         <a
-                                        href={s.url}
-                                        onClick={async (e) => {
-                                          e.preventDefault();
-                                          try {
-                                            await documentAPI.openPdf(s.url);
-                                          } catch (err) {
-                                            toast.error(err.message || "PDF açılamadı");
-                                          }
-                                        }}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-[var(--burgundy)] underline underline-offset-2 hover:opacity-80 cursor-pointer"
-                                      >
-                                      {s.title}
-                                      {s.article && !s.title.includes(s.article) ? " · " + s.article : ""}
-                                    </a>
+                                          href={s.url}
+                                          onClick={async (e) => {
+                                            e.preventDefault();
+                                            try {
+                                              await documentAPI.openPdf(s.url);
+                                            } catch (err) {
+                                              toast.error(err.message || "PDF açılamadı");
+                                            }
+                                          }}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="flex items-center justify-between gap-3 rounded-lg border border-[var(--hairline)] bg-[#F4F2EE] px-3 py-2 text-[13px] transition-colors hover:border-[var(--burgundy)]/40 hover:text-[var(--burgundy)] cursor-pointer"
+                                        >
+                                          <span className="truncate text-[var(--ink)]">{s.title}</span>
+                                          {s.article && !s.title.includes(s.article) ? (
+                                            <span className="shrink-0 font-semibold text-[var(--burgundy)]">{s.article}</span>
+                                          ) : null}
+                                        </a>
                                       ) : (
-                                        <span className="text-[var(--ink)]">
-                                          {s.title}
-                                          {s.article ? " · " + s.article : ""}
-                                        </span>
+                                        <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--hairline)] bg-[#F4F2EE] px-3 py-2 text-[13px]">
+                                          <span className="truncate text-[var(--ink)]">{s.title}</span>
+                                          {s.article ? (
+                                            <span className="shrink-0 font-semibold text-[var(--burgundy)]">{s.article}</span>
+                                          ) : null}
+                                        </div>
                                       )}
                                     </li>
                                   ))}
@@ -782,11 +799,25 @@ export function Chat() {
                         </div>
                       ) : msg.user ? (
                         <div className="flex justify-start">
-                          <div className="max-w-[80%] rounded-2xl border border-[var(--hairline)] bg-white px-5 py-4">
-                            <div className="flex items-center gap-2 text-sm text-[#6C6C74]">
-                              <Loader2 size={16} className="animate-spin text-[var(--burgundy)]" />
-                              <span>Kaynaklar taranıyor...</span>
+                          <div className="w-full max-w-[80%] rounded-2xl border border-[var(--hairline)] bg-white px-5 py-4">
+                            <div className="flex items-center justify-between gap-3">
+                              <span className="text-sm font-medium text-[var(--ink)]">Yanıt hazırlanıyor</span>
+                              <span className="text-sm font-semibold text-[var(--burgundy)]">{beklemeSn},0 sn</span>
                             </div>
+                            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#0A0A0B]/10">
+                              <div className="chat-progress h-full rounded-full bg-gradient-to-r from-[#0A0A0B] to-[var(--burgundy)]" />
+                            </div>
+                            {msg.sources && msg.sources.length > 0 ? (
+                              <div className="mt-3 flex items-center gap-2 text-sm text-[#6C6C74]">
+                                <Check size={16} className="text-[var(--burgundy)]" />
+                                <span>{msg.sources.length} ilgili madde bulundu</span>
+                              </div>
+                            ) : (
+                              <div className="mt-3 flex items-center gap-2 text-sm text-[#6C6C74]">
+                                <Loader2 size={16} className="animate-spin text-[var(--burgundy)]" />
+                                <span>Kaynaklar taranıyor...</span>
+                              </div>
+                            )}
                           </div>
                         </div>
                       ) : null}
@@ -862,7 +893,6 @@ export function Chat() {
                         <p className="truncate text-sm font-semibold text-[var(--ink)]">{d.title}</p>
                         <p className="text-xs text-[#6C6C74]">
                           {d.status === "ready" ? "Hazır" : d.status === "processing" ? "İşleniyor..." : d.status}
-                          {d.chunk_count ? " · " + d.chunk_count + " parça" : ""}
                         </p>
                       </div>
                       <button
