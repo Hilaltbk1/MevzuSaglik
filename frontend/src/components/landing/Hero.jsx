@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { ArrowRight, Search, Quote, Clock, BookMarked } from "lucide-react";
 import { LogoMark } from "./Logo";
@@ -52,6 +53,7 @@ const Pill = ({ p, i }) => {
 };
 
 export const Hero = () => {
+  const navigate = useNavigate();
   const [q, setQ] = useState("");
   const submit = (e) => { e.preventDefault(); demo(); };
   return (
@@ -94,7 +96,7 @@ export const Hero = () => {
             ))}
           </div>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
-            <button data-testid="hero-start-btn" onClick={demo} className="btn-navy btn-lg group">Ücretsiz Başla <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" /></button>
+            <button data-testid="hero-start-btn" onClick={() => navigate("/register")} className="btn-navy btn-lg group">Kayıt Ol <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" /></button>
             <a data-testid="hero-how-link" href="#nasil-calisir" className="btn-ghost btn-lg">Nasıl çalışır?</a>
           </div>
           <p className="mt-4 text-sm text-[#4C4C54]">Ücretsiz planla keşfedin · Günde 20 soru</p>

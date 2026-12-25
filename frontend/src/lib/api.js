@@ -1,4 +1,3 @@
-
 import axios from "axios";
 
 // ==================== BACKEND URL ====================
@@ -69,6 +68,12 @@ export const authAPI = {
       password: password,
     });
 
+    return response.data;
+  },
+
+  // 2FA ikinci adim: sifre + kod (veya kurtarma kodu)
+  login2FA: async (username, password, code) => {
+    const response = await api.post("/auth/2fa/login", { user_name: username, password: password, code: code });
     return response.data;
   },
 
@@ -272,7 +277,6 @@ export const chatAPI = {
 // ==================== DOCUMENT API ====================
 
 export const documentAPI = {
-
 
   // Belge yükleme
   uploadDocuments: async (files) => {

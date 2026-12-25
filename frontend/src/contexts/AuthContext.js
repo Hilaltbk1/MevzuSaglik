@@ -23,10 +23,13 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   // Login fonksiyonu
-  const login = async (username, password) => {
+  const login = async (username, password, code) => {
     try {
-      const data = await authAPI.login(username, password);
-
+      // 2FA adımı: kod varsa /auth/2fa/login, yoksa normal giris. Backend 2fa_required donerse token yazmadan geri don.
+      const data = code ? await authAPI.login2FA(username, password, code) : await authAPI.login(username, password);
+      if (data?.["2fa_required"]) {
+        return { success: false, needs2FA: true, data };
+      }
       // Token ve bilgileri kaydet
       localStorage.setItem("access_token", data.access_token);
       localStorage.setItem("api_key", data.api_key || "");

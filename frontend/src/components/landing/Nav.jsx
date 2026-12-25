@@ -15,7 +15,7 @@ export const Nav = () => {
   const { isAuthenticated } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
-  
+
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
     onScroll();
@@ -32,7 +32,8 @@ export const Nav = () => {
   };
 
   const handleStartClick = () => {
-    navigate("/login");
+    if (isAuthenticated) { navigate("/chat"); return; }
+    navigate("/register");
   };
 
   return (
@@ -49,7 +50,7 @@ export const Nav = () => {
             <button data-testid="nav-login-btn" onClick={handleLoginClick} className="btn-ghost">
               {isAuthenticated ? "Chat'e Git" : "Giriş Yap"}
             </button>
-            <button data-testid="nav-start-btn" onClick={handleStartClick} className="btn-gold">Ücretsiz Başla</button>
+            <button data-testid="nav-start-btn" onClick={handleStartClick} className="btn-gold">Kayıt Ol</button>
           </div>
           <button data-testid="nav-mobile-toggle" onClick={() => setOpen(!open)} className="md:hidden grid h-10 w-10 place-items-center rounded-full border border-[#0A0A0B]/20" aria-label="Menü">
             {open ? <X size={18} /> : <Menu size={18} />}
@@ -65,7 +66,7 @@ export const Nav = () => {
             <button onClick={handleLoginClick} className="btn-ghost-light flex-1">
               {isAuthenticated ? "Chat'e Git" : "Giriş Yap"}
             </button>
-            <button onClick={handleStartClick} className="btn-gold flex-1 justify-center">Ücretsiz Başla</button>
+            <button onClick={handleStartClick} className="btn-gold flex-1 justify-center">Kayıt Ol</button>
           </div>
         </div>
       )}

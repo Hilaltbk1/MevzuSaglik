@@ -16,10 +16,13 @@ export function Login() {
     password: "",
   });
   const [isLoading, setIsLoading] = useState(false);
+  const [needs2FA, setNeeds2FA] = useState(false);
+  const [code, setCode] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (needs2FA && !code.trim()) { toast.error("Doğrulama kodunu girin"); return; }
     if (!formData.username || !formData.password) {
       toast.error("Kullanıcı adı ve parola zorunludur");
       return;
@@ -29,9 +32,12 @@ export function Login() {
 
     try {
 
-      const result = await login(formData.username, formData.password);
+      const result = await login(formData.username, formData.password, needs2FA ? code : undefined);
 
-      if (result.success) {
+      if (result?.needs2FA) {
+        setNeeds2FA(true);
+        toast.info("2FA etkin: doğrulama kodunuzu girin");
+      } else if (result.success) {
         toast.success("Giriş başarılı! Yönlendiriliyorsunuz...");
         const role = result.data?.role;
         setTimeout(() => {
@@ -153,6 +159,18 @@ export function Login() {
                 />
               </div>
 
+              {/* 2FA kodu alani: sadece backend 2fa_required dondururse gorunur */}
+              {needs2FA && (
+                <div className="space-y-2">
+                  <label htmlFor="code" className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
+                    <Lock size={16} className="text-[var(--burgundy)]" />
+                    Doğrulama Kodu (6 haneli veya kurtarma kodu)
+                  </label>
+                  <input id="code" name="code" type="text" autoComplete="one-time-code" inputMode="text" placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} disabled={isLoading} className="w-full rounded-xl border border-[var(--hairline)] bg-white px-4 py-3.5 text-[15px] tracking-widest text-[var(--ink)] outline-none transition-all placeholder:text-[#6C6C74] focus:border-[var(--burgundy)] focus:ring-2 focus:ring-[var(--burgundy)]/20 disabled:cursor-not-allowed disabled:opacity-50" required />
+                  <button type="button" onClick={() => { setNeeds2FA(false); setCode(""); }} className="text-xs font-medium text-[var(--burgundy)] underline">← Kodu kaldır, kullanıcı/parola ile devam et</button>
+                </div>
+              )}
+
               {/* Submit button */}
               <button
                 type="submit"
@@ -185,8 +203,7 @@ export function Login() {
                   </span>
                 ) : (
                   <span className="flex items-center justify-center gap-2">
-                    Giriş Yap
-                    <ArrowRight
+                    {needs2FA ? "Kodu Doğrula" : "Giriş Yap"}
                       size={16}
                       className="transition-transform group-hover:translate-x-1"
                     />
